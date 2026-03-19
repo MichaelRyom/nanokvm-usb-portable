@@ -195,14 +195,29 @@ export const Screenshot = () => {
     downloadImage(canvas);
   };
 
+  const downloadViaLink = (canvas: HTMLCanvasElement, filename: string) => {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = url;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  };
+
   const downloadImage = async (canvas: HTMLCanvasElement) => {
     const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
-    
-    try {
-      // Try using File System Access API for save dialog
-      if ('showSaveFilePicker' in window) {
+    const filename = `screenshot-${timestamp}.png`;
+
+    // Try File System Access API for a native save dialog
+    if ('showSaveFilePicker' in window) {
+      try {
         const handle = await (window as any).showSaveFilePicker({
-          suggestedName: `screenshot-${timestamp}.png`,
+          suggestedName: filename,
           types: [
             {
               description: 'PNG Image',
@@ -210,27 +225,27 @@ export const Screenshot = () => {
             }
           ]
         });
-        
+
         const writable = await handle.createWritable();
-        const blob = await new Promise<Blob>((resolve) => 
+        const blob = await new Promise<Blob>((resolve) =>
           canvas.toBlob((b) => resolve(b!), 'image/png')
         );
         await writable.write(blob);
         await writable.close();
-      } else {
-        // Fallback to download link
-        const link = document.createElement('a');
-        link.download = `screenshot-${timestamp}.png`;
-        link.href = canvas.toDataURL('image/png');
-        link.click();
-      }
-    } catch (err) {
-      // User cancelled or error
-      if (isDebug()) {
-        // eslint-disable-next-line no-console
-        console.debug(err);
+        return;
+      } catch (err: any) {
+        // User cancelled the dialog — don't fall through
+        if (err?.name === 'AbortError') return;
+        // Other errors (e.g. lost user gesture) — fall through to link download
+        if (isDebug()) {
+          // eslint-disable-next-line no-console
+          console.debug('showSaveFilePicker failed, using fallback:', err);
+        }
       }
     }
+
+    // Fallback: direct download via anchor element
+    downloadViaLink(canvas, filename);
   };
 
   const content = (

@@ -118,6 +118,9 @@ portable/   # Rust binary that embeds and serves the browser build
 
 ## Changelog
 
+### v1.9.2
+- Fix screenshot save dialog not appearing on Windows Edge in app mode
+
 ### v1.9.1
 - Fix vault password input not focused when unlock/setup modal opens
 
