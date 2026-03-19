@@ -8,6 +8,7 @@
 *.njsproj
 *.sln
 *.sw?
+settings.local.json
 
 # Build artifacts
 portable/target/
