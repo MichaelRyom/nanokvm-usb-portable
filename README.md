@@ -123,7 +123,10 @@ portable/   # Rust binary that embeds and serves the browser build
 - Add configurable background refresh intervals (1s, 5s, 30s, 1min, 5min) for periodic frame updates while paused
 - Add session watchdog — automatically restarts video capture if frames stop arriving for 3+ seconds
 - Add "Background" setting in the Settings menu (default: Pause when hidden)
-- Fix npm audit vulnerabilities (flatted, minimatch)
+- Fix npm audit vulnerabilities:
+  - flatted: unbounded recursion DoS in parse() (CVE-2026-32141)
+  - minimatch: ReDoS via multiple non-adjacent GLOBSTAR segments (CVE-2026-27903)
+  - minimatch: ReDoS via nested extglobs (CVE-2026-27904)
 
 ### v1.8.0
 - Add auto-close vault setting — optionally close the vault modal after any Type or All+Login action
