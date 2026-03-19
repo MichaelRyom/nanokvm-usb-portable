@@ -7,6 +7,7 @@ import { menuConfigAtom } from '@/jotai/device';
 import type { SettingsSubItemId } from '@/libs/menu-config';
 
 import { MenuTooltip } from '../menu-tooltip';
+import { CaptureModeSetting } from './capture-mode.tsx';
 import { KeyboardLayout } from './keyboard-layout.tsx';
 import { Language } from './language.tsx';
 import { CrispRenderingSetting } from './crisp-rendering.tsx';
@@ -20,6 +21,7 @@ const SUB_COMPONENTS: Record<SettingsSubItemId, React.FC> = {
   'settings.pasteSpeed': PasteSpeedSetting,
   'settings.tooltips': TooltipsSetting,
   'settings.crispRendering': CrispRenderingSetting,
+  'settings.captureMode': CaptureModeSetting,
   'settings.menuCustomization': MenuCustomization,
 };
 

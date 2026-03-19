@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAtom } from 'jotai';
 import { Video } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { MenuTooltip } from '../menu-tooltip';
+import { isRecordingAtom } from '@/jotai/device';
 import { camera } from '@/libs/media/camera';
 
 export const Recorder = () => {
   const { t } = useTranslation();
-  const [isRecording, setIsRecording] = useState(false);
+  const [isRecording, setIsRecording] = useAtom(isRecordingAtom);
   const [elapsedMs, setElapsedMs] = useState(0);
 
   const mediaRecorderRef = useRef<MediaRecorder>();

@@ -21,6 +21,7 @@ import {
   TypeIcon,
   TimerIcon,
   MessageSquareIcon,
+  EyeIcon,
   LayoutGridIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -51,6 +52,7 @@ import { Language } from './settings/language';
 import { KeyboardLayout } from './settings/keyboard-layout';
 import { PasteSpeedSetting } from './settings/paste-speed';
 import { TooltipsSetting } from './settings/tooltips';
+import { CaptureModeSetting } from './settings/capture-mode';
 import { CrispRenderingSetting } from './settings/crisp-rendering';
 import { MenuCustomization } from './settings/menu-customization';
 
@@ -76,6 +78,7 @@ const ITEM_ICONS: Record<SubMenuItemId, React.ReactNode> = {
   'settings.pasteSpeed': <TimerIcon size={18} />,
   'settings.tooltips': <MessageSquareIcon size={18} />,
   'settings.crispRendering': <MonitorIcon size={18} />,
+  'settings.captureMode': <EyeIcon size={18} />,
   'settings.menuCustomization': <LayoutGridIcon size={18} />,
 };
 
@@ -96,6 +99,7 @@ const POPOVER_COMPONENTS: Partial<Record<SubMenuItemId, React.FC>> = {
   'settings.pasteSpeed': PasteSpeedSetting,
   'settings.tooltips': TooltipsSetting,
   'settings.crispRendering': CrispRenderingSetting,
+  'settings.captureMode': CaptureModeSetting,
   'settings.menuCustomization': MenuCustomization,
 };
 

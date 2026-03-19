@@ -24,3 +24,10 @@ export const serialStateAtom = atom<SerialState>('disconnected');
 
 // Menu configuration atom - initialized from storage
 export const menuConfigAtom = atom<MenuConfig>(storage.getMenuConfig() ?? DEFAULT_MENU_CONFIG);
+
+// Recording state - shared so visibility hook can avoid pausing during recording
+export const isRecordingAtom = atom(false);
+
+// Capture mode - controls background behavior when tab is hidden
+export type { CaptureMode } from '@/libs/storage';
+export const captureModeAtom = atom<storage.CaptureMode>(storage.getCaptureMode());

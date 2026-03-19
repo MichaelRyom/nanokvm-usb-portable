@@ -66,6 +66,25 @@ class Camera {
   public isOpen(): boolean {
     return this.stream !== null;
   }
+
+  private _paused = false;
+
+  public async pause(): Promise<void> {
+    if (!this.stream) return;
+    this._paused = true;
+    this.stream.getTracks().forEach((track) => track.stop());
+    this.stream = null;
+  }
+
+  public async resume(): Promise<void> {
+    if (!this._paused || !this.id) return;
+    this._paused = false;
+    await this.open(this.id, this.width, this.height, this.audioId || undefined);
+  }
+
+  public isPaused(): boolean {
+    return this._paused;
+  }
 }
 
 export const camera = new Camera();

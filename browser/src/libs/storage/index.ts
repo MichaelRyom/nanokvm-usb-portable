@@ -257,3 +257,21 @@ export function getMenuPosition(): { x: number; y: number } | null {
 export function setMenuPosition(x: number, y: number): void {
   localStorage.setItem(MENU_POSITION_KEY, JSON.stringify({ x, y }));
 }
+
+const CAPTURE_MODE_KEY = 'nanokvm-usb-capture-mode';
+
+export type CaptureMode = 'live' | 'pause' | '1s' | '5s' | '30s' | '1min' | '5min';
+
+const VALID_CAPTURE_MODES: CaptureMode[] = ['live', 'pause', '1s', '5s', '30s', '1min', '5min'];
+
+export function getCaptureMode(): CaptureMode {
+  const value = localStorage.getItem(CAPTURE_MODE_KEY);
+  if (value && VALID_CAPTURE_MODES.includes(value as CaptureMode)) {
+    return value as CaptureMode;
+  }
+  return 'pause';
+}
+
+export function setCaptureMode(mode: CaptureMode): void {
+  localStorage.setItem(CAPTURE_MODE_KEY, mode);
+}

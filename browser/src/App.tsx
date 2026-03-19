@@ -24,6 +24,7 @@ import { mouseStyleAtom } from '@/jotai/mouse.ts';
 import { device } from '@/libs/device';
 import { camera } from '@/libs/media/camera';
 import { checkPermission, requestCameraPermission } from '@/libs/media/permission.ts';
+import { useVisibilityCapture } from '@/libs/media/useVisibilityCapture';
 import * as storage from '@/libs/storage';
 import type { Resolution } from '@/types.ts';
 
@@ -45,6 +46,8 @@ const App = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCameraGranted, setIsCameraGranted] = useState(false);
   const [shouldSwapDimensions, setShouldSwapDimensions] = useState(false);
+
+  useVisibilityCapture();
 
   useEffect(() => {
     initResolution();

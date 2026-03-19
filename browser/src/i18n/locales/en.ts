@@ -89,6 +89,16 @@ const en = {
       keyboardLayout: {
         title: 'Target Keyboard',
         description: 'Select the keyboard layout of the target system for correct paste behavior'
+      },
+      captureMode: {
+        title: 'Background',
+        live: 'Always Live',
+        pause: 'Pause when hidden',
+        '1s': 'Refresh 1s',
+        '5s': 'Refresh 5s',
+        '30s': 'Refresh 30s',
+        '1min': 'Refresh 1min',
+        '5min': 'Refresh 5min'
       }
     }
   }

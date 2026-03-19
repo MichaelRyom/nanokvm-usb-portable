@@ -17,6 +17,7 @@ The browser UI has been extended with several features not present in the upstre
 - **Adjustable paste speed** — control typing delay for paste operations
 - **Toggleable tooltips** — show/hide menu tooltips
 - **Sharp rendering toggle** — pixel-perfect video scaling for crisp text (enabled by default)
+- **Background capture mode** — pause video capture when the tab is hidden to reduce CPU usage, with optional timed refresh intervals
 
 ## Requirements
 
@@ -54,9 +55,9 @@ This will:
 
 Output:
 ```
-dist/v1.8.0/
-  nanokvm-usb-portable-v1.8.0-linux-x86_64
-  nanokvm-usb-portable-v1.8.0-windows-x86_64.exe
+dist/v1.9.0/
+  nanokvm-usb-portable-v1.9.0-linux-x86_64
+  nanokvm-usb-portable-v1.9.0-windows-x86_64.exe
 ```
 
 ## Usage
@@ -116,6 +117,13 @@ portable/   # Rust binary that embeds and serves the browser build
 ```
 
 ## Changelog
+
+### v1.9.0
+- Add background capture mode — pause video capture when the browser tab is hidden, reducing CPU usage to near zero
+- Add configurable background refresh intervals (1s, 5s, 30s, 1min, 5min) for periodic frame updates while paused
+- Add session watchdog — automatically restarts video capture if frames stop arriving for 3+ seconds
+- Add "Background" setting in the Settings menu (default: Pause when hidden)
+- Fix npm audit vulnerabilities (flatted, minimatch)
 
 ### v1.8.0
 - Add auto-close vault setting — optionally close the vault modal after any Type or All+Login action
