@@ -118,6 +118,9 @@ portable/   # Rust binary that embeds and serves the browser build
 
 ## Changelog
 
+### v1.9.1
+- Fix vault password input not focused when unlock/setup modal opens
+
 ### v1.9.0
 - Add background capture mode — pause video capture when the browser tab is hidden, reducing CPU usage to near zero
 - Add configurable background refresh intervals (1s, 5s, 30s, 1min, 5min) for periodic frame updates while paused

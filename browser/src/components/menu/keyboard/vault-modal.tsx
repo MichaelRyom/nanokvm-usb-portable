@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Button, Checkbox, Input, Modal, Select, Popconfirm } from 'antd';
+import { Button, Checkbox, Input, Modal, Select, Popconfirm, type InputRef } from 'antd';
 import {
   EyeIcon,
   EyeOffIcon,
@@ -486,6 +486,7 @@ export const VaultModal = ({ open, onClose }: VaultModalProps) => {
   const [importFileData, setImportFileData] = useState<string | null>(null);
   const [importFileName, setImportFileName] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<InputRef>(null);
   const autoLockTimerRef = useRef<ReturnType<typeof setInterval>>();
 
   const initialized = vault.isInitialized();
@@ -791,6 +792,9 @@ export const VaultModal = ({ open, onClose }: VaultModalProps) => {
         onCancel={handleClose}
         footer={null}
         width={420}
+        afterOpenChange={(visible) => {
+          if (visible) passwordInputRef.current?.focus();
+        }}
       >
         {fileInput}
         <p className="mb-4 text-sm text-neutral-400">
@@ -798,6 +802,7 @@ export const VaultModal = ({ open, onClose }: VaultModalProps) => {
         </p>
         <div className="space-y-3">
           <Input.Password
+            ref={passwordInputRef}
             placeholder={t('keyboard.vault.masterPassword', 'Master password')}
             value={masterPassword}
             onChange={(e) => setMasterPassword(e.target.value)}
@@ -833,14 +838,17 @@ export const VaultModal = ({ open, onClose }: VaultModalProps) => {
         onCancel={handleClose}
         footer={null}
         width={420}
+        afterOpenChange={(visible) => {
+          if (visible) passwordInputRef.current?.focus();
+        }}
       >
         <div className="space-y-3">
           <Input.Password
+            ref={passwordInputRef}
             placeholder={t('keyboard.vault.masterPassword', 'Master password')}
             value={masterPassword}
             onChange={(e) => setMasterPassword(e.target.value)}
             onPressEnter={handleUnlock}
-            autoFocus
           />
           {error && <div className="text-sm text-red-400">{error}</div>}
           <Button type="primary" block loading={loading} onClick={handleUnlock}>
