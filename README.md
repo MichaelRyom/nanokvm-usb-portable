@@ -55,9 +55,9 @@ This will:
 
 Output:
 ```
-dist/v1.9.0/
-  nanokvm-usb-portable-v1.9.0-linux-x86_64
-  nanokvm-usb-portable-v1.9.0-windows-x86_64.exe
+dist/v1.9.8/
+  nanokvm-usb-portable-v1.9.8-linux-x86_64
+  nanokvm-usb-portable-v1.9.8-windows-x86_64.exe
 ```
 
 ## Usage
@@ -139,10 +139,6 @@ portable/   # Rust binary that embeds and serves the browser build
 - Fix vault password input not focused when unlock/setup modal opens
 
 ### v1.9.0
-- Add background capture mode — pause video capture when the browser tab is hidden, reducing CPU usage to near zero
-- Add configurable background refresh intervals (1s, 5s, 30s, 1min, 5min) for periodic frame updates while paused
-- Add session watchdog — automatically restarts video capture if frames stop arriving for 3+ seconds
-- Add "Background" setting in the Settings menu (default: Pause when hidden)
 - Fix npm audit vulnerabilities:
   - flatted: unbounded recursion DoS in parse() (CVE-2026-32141)
   - minimatch: ReDoS via multiple non-adjacent GLOBSTAR segments (CVE-2026-27903)
