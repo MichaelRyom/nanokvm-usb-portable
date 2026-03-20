@@ -6,7 +6,7 @@ use axum::{
 };
 use rust_embed::Embed;
 use std::net::SocketAddr;
-use std::process::Command;
+use std::process::{Child, Command};
 
 
 #[derive(Embed)]
@@ -45,10 +45,9 @@ async fn serve_asset(req: Request<Body>) -> Response<Body> {
     }
 }
 
-/// Try to launch a Chromium-based browser for WebSerial support
-/// When app_mode is true, opens in a minimal window without browser UI (no extensions).
-/// When false, opens as a normal tab with full browser chrome (extensions available).
-fn open_chromium(url: &str, app_mode: bool) -> bool {
+/// Try to launch a Chromium-based browser for WebSerial support.
+/// Returns the child process handle so it can be killed on shutdown.
+fn open_chromium(url: &str, app_mode: bool) -> Option<Child> {
     let browsers = find_chromium_browsers();
 
     for browser in &browsers {
@@ -60,12 +59,12 @@ fn open_chromium(url: &str, app_mode: bool) -> bool {
         }
         cmd.arg("--new-window");
 
-        if cmd.spawn().is_ok() {
-            return true;
+        if let Ok(child) = cmd.spawn() {
+            return Some(child);
         }
     }
 
-    false
+    None
 }
 
 /// Find Chromium-based browsers on the current platform.
@@ -239,7 +238,9 @@ async fn main() {
     #[cfg(target_os = "linux")]
     check_linux_serial_setup();
 
-    let app = Router::new().fallback(get(serve_asset));
+    let app = Router::new()
+        .route("/api/health", get(|| async { "ok" }))
+        .fallback(get(serve_asset));
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
     let url = if debug_mode {
@@ -251,17 +252,45 @@ async fn main() {
     println!("NanoKVM-USB-Portable running at {}", url);
     println!("Press Ctrl+C to stop");
 
+    let mut browser_child: Option<Child> = None;
+
     if no_browser {
         println!("Browser launch skipped (--no-browser)");
     } else {
         let app_mode = !tab_mode;
-        if !open_chromium(url, app_mode) {
-            eprintln!("Warning: Could not find Chrome/Edge/Chromium.");
-            eprintln!("WebSerial requires a Chromium-based browser.");
-            eprintln!("Please open {} in Chrome or Edge manually.", url);
+        match open_chromium(url, app_mode) {
+            Some(child) => {
+                browser_child = Some(child);
+            }
+            None => {
+                eprintln!("Warning: Could not find Chrome/Edge/Chromium.");
+                eprintln!("WebSerial requires a Chromium-based browser.");
+                eprintln!("Please open {} in Chrome or Edge manually.", url);
+            }
         }
     }
 
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-    axum::serve(listener, app).await.unwrap();
+
+    // Run server until Ctrl+C, then kill the browser process to release
+    // the V4L2 device cleanly for the next run.
+    let server = axum::serve(listener, app);
+    let shutdown = tokio::signal::ctrl_c();
+
+    tokio::select! {
+        result = server => {
+            if let Err(e) = result {
+                eprintln!("Server error: {}", e);
+            }
+        }
+        _ = shutdown => {
+            eprintln!("\nShutting down...");
+        }
+    }
+
+    // Kill the browser process to release V4L2/USB devices
+    if let Some(mut child) = browser_child {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }

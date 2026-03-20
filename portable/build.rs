@@ -1,25 +1,15 @@
-use std::fs;
-use std::path::Path;
-
 fn main() {
-    // Tell Cargo to recompile whenever any file in the embedded frontend dist changes.
-    // Walking individual files is required because directory-level checks only look at
-    // the directory mtime, not its contents.
-    let dist = Path::new("../browser/dist");
-    if dist.exists() {
-        visit_dir(dist);
-    }
-}
+    // Always recompile — the embedded frontend assets may have changed.
+    // rust-embed's proc macro reads files at compile time, so we must
+    // ensure Cargo reruns the build whenever dist/ contents change.
+    println!("cargo:rerun-if-changed=../browser/dist/");
 
-fn visit_dir(dir: &Path) {
-    if let Ok(entries) = fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                visit_dir(&path);
-            } else {
-                println!("cargo:rerun-if-changed={}", path.display());
-            }
-        }
-    }
+    // Also force rebuild by writing a timestamp that changes every build
+    let out_dir = std::env::var("OUT_DIR").unwrap();
+    let path = std::path::Path::new(&out_dir).join("build_timestamp.txt");
+    std::fs::write(path, format!("{}", std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()))
+        .unwrap();
 }
