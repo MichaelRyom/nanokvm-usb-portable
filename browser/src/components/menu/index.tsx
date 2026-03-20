@@ -43,6 +43,9 @@ export const Menu = () => {
   const [dragPosition, setDragPosition] = useState({ x: 0, y: 0 });
 
   const nodeRef = useRef<HTMLDivElement | null>(null);
+  const orientationChangeRef = useRef(false);
+  // Saved grip position from horizontal mode, restored when rotating back
+  const savedHorizontalPosRef = useRef<{ x: number; y: number } | null>(null);
   // Store position as ratio (0-1) of available space so it scales with window size
   const posRatioRef = useRef<{ x: number; y: number } | (() => { x: number; y: number })>(() => {
     const saved = storage.getMenuPosition();
@@ -66,11 +69,32 @@ export const Menu = () => {
       bottom: maxY
     });
 
-    // Convert stored ratio back to pixel position within new bounds
-    const ratio = typeof posRatioRef.current === 'function' ? posRatioRef.current() : posRatioRef.current;
-    const newX = Math.max(-10, Math.min(ratio.x * (maxX + 10) - 10, maxX));
-    const newY = Math.max(-10, Math.min(ratio.y * (maxY + 10) - 10, maxY));
-    setDragPosition({ x: newX, y: newY });
+    if (orientationChangeRef.current) {
+      // Orientation toggle: position was already set in toggleOrientation(),
+      // just clamp to new bounds and update ratio.
+      orientationChangeRef.current = false;
+      setDragPosition(prev => {
+        const x = Math.max(-10, Math.min(prev.x, maxX));
+        const y = Math.max(-10, Math.min(prev.y, maxY));
+        const rangeX = maxX + 10;
+        const rangeY = maxY + 10;
+        posRatioRef.current = {
+          x: rangeX > 0 ? (x + 10) / rangeX : 0,
+          y: rangeY > 0 ? (y + 10) / rangeY : 0
+        };
+        storage.setMenuPosition(
+          rangeX > 0 ? (x + 10) / rangeX : 0,
+          rangeY > 0 ? (y + 10) / rangeY : 0
+        );
+        return { x, y };
+      });
+    } else {
+      // Window resize: reposition from stored ratio
+      const ratio = typeof posRatioRef.current === 'function' ? posRatioRef.current() : posRatioRef.current;
+      const newX = Math.max(-10, Math.min(ratio.x * (maxX + 10) - 10, maxX));
+      const newY = Math.max(-10, Math.min(ratio.y * (maxY + 10) - 10, maxY));
+      setDragPosition({ x: newX, y: newY });
+    }
   }, []);
 
   useEffect(() => {
@@ -125,36 +149,52 @@ export const Menu = () => {
   }
 
   function toggleOrientation() {
+    orientationChangeRef.current = true;
     const newIsVertical = !isVertical;
+
+    if (nodeRef.current) {
+      const rect = nodeRef.current.getBoundingClientRect();
+
+      if (newIsVertical) {
+        // Horizontal → Vertical:
+        // 1. Save current position for restoration later
+        // 2. Left side: keep grip x. Right side: anchor right edge
+        // 3. Shift y toward nearest edge (top or bottom)
+        savedHorizontalPosRef.current = { ...dragPosition };
+
+        const menuCenterX = rect.left + rect.width / 2;
+        const menuCenterY = rect.top + rect.height / 2;
+        const nearRight = menuCenterX > window.innerWidth / 2;
+        const nearBottom = menuCenterY > window.innerHeight / 2;
+
+        setDragPosition(prev => {
+          let x = prev.x;
+          let y = prev.y;
+
+          if (nearRight) {
+            // Anchor right edge: shift x so right edge stays in place
+            x += rect.width - rect.height; // old_width - new_width (height ≈ new width)
+          }
+
+          if (nearBottom) {
+            // Anchor bottom edge: shift up so bottom stays roughly in place
+            y -= (rect.width - rect.height); // width becomes new height
+          }
+
+          return { x, y };
+        });
+      } else {
+        // Vertical → Horizontal:
+        // Restore saved horizontal grip position
+        if (savedHorizontalPosRef.current) {
+          setDragPosition(savedHorizontalPosRef.current);
+          savedHorizontalPosRef.current = null;
+        }
+      }
+    }
+
     setIsVertical(newIsVertical);
     storage.setMenuOrientation(newIsVertical ? 'vertical' : 'horizontal');
-
-    // Keep grip handle in place — just clamp to stay on screen with new dimensions
-    setTimeout(() => {
-      if (!nodeRef.current) return;
-      const rect = nodeRef.current.getBoundingClientRect();
-      const maxX = window.innerWidth - rect.width - 10;
-      const maxY = window.innerHeight - rect.height - 10;
-
-      setMenuBounds({ left: -10, top: -10, right: maxX, bottom: maxY });
-
-      setDragPosition(prev => {
-        const x = Math.max(-10, Math.min(prev.x, maxX));
-        const y = Math.max(-10, Math.min(prev.y, maxY));
-        // Update stored ratio to match clamped position
-        const rangeX = maxX + 10;
-        const rangeY = maxY + 10;
-        posRatioRef.current = {
-          x: rangeX > 0 ? (x + 10) / rangeX : 0,
-          y: rangeY > 0 ? (y + 10) / rangeY : 0
-        };
-        storage.setMenuPosition(
-          rangeX > 0 ? (x + 10) / rangeX : 0,
-          rangeY > 0 ? (y + 10) / rangeY : 0
-        );
-        return { x, y };
-      });
-    }, 0);
   }
 
   return (
@@ -165,6 +205,8 @@ export const Menu = () => {
       position={dragPosition}
       onDrag={(_, data) => {
         setDragPosition({ x: data.x, y: data.y });
+        // Clear saved horizontal position — user moved the menu manually
+        savedHorizontalPosRef.current = null;
         // Store as ratio of available space
         const rangeX = menuBounds.right + 10; // total available range (from -10 to right)
         const rangeY = menuBounds.bottom + 10;

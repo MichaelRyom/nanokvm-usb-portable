@@ -118,16 +118,13 @@ portable/   # Rust binary that embeds and serves the browser build
 
 ## Changelog
 
-### v1.9.6
-- Fix background capture mode defaulting to "Pause when hidden" which caused video startup delays
-- Fix visibility capture handler interfering before first frame is received
-- Change background capture default to "Always Live" (opt-in to pause mode via Settings)
-
-### v1.9.4
+### v1.9.7
 - Fix mouse cursor wrapping when moving into letterbox/black bar area outside the video feed
 - Fix screenshot exiting fullscreen mode — uses direct download in fullscreen instead of save dialog
 - Fix menu not maintaining relative position when window is resized
-- Fix menu orientation toggle — grip handle now stays in place when rotating
+- Improve menu rotation — rotates around grip on left side, around menu end on right side; restores position when rotating back to horizontal
+- Fix background capture mode defaulting to "Pause when hidden" which caused video startup delays — changed default to "Always Live"
+- Fix visibility capture handler interfering before first frame is received
 - Improve build system — Cargo now detects frontend asset changes automatically
 
 ### v1.9.3

@@ -8,6 +8,7 @@ use rust_embed::Embed;
 use std::net::SocketAddr;
 use std::process::Command;
 
+
 #[derive(Embed)]
 #[folder = "../browser/dist/"]
 struct Assets;
