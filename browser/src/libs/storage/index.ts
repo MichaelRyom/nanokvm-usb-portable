@@ -266,10 +266,15 @@ const VALID_CAPTURE_MODES: CaptureMode[] = ['live', 'pause', '1s', '5s', '30s', 
 
 export function getCaptureMode(): CaptureMode {
   const value = localStorage.getItem(CAPTURE_MODE_KEY);
-  if (value && VALID_CAPTURE_MODES.includes(value as CaptureMode)) {
+  // Only return stored value if user explicitly set it (not the old default 'pause')
+  if (value && value !== 'pause' && VALID_CAPTURE_MODES.includes(value as CaptureMode)) {
     return value as CaptureMode;
   }
-  return 'pause';
+  // Clear any leftover 'pause' from earlier versions where it was the default
+  if (value === 'pause') {
+    localStorage.removeItem(CAPTURE_MODE_KEY);
+  }
+  return 'live';
 }
 
 export function setCaptureMode(mode: CaptureMode): void {

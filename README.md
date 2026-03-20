@@ -118,6 +118,11 @@ portable/   # Rust binary that embeds and serves the browser build
 
 ## Changelog
 
+### v1.9.6
+- Fix background capture mode defaulting to "Pause when hidden" which caused video startup delays
+- Fix visibility capture handler interfering before first frame is received
+- Change background capture default to "Always Live" (opt-in to pause mode via Settings)
+
 ### v1.9.4
 - Fix mouse cursor wrapping when moving into letterbox/black bar area outside the video feed
 - Fix screenshot exiting fullscreen mode — uses direct download in fullscreen instead of save dialog
