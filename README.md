@@ -118,10 +118,8 @@ portable/   # Rust binary that embeds and serves the browser build
 
 ## Changelog
 
-### v2.0.1
+### v1.9.8
 - Add "no video signal" detection — shows a warning banner if no frames arrive within 10 seconds after connecting, suggesting to replug the USB cable
-
-### v2.0.0
 - Add background capture mode — optional "Pause when hidden" reduces CPU when tab is not visible (Settings > Background, default: Always Live)
 - Add session watchdog — automatically restarts video capture if frames stop arriving
 - Fix mouse cursor wrapping when moving into letterbox/black bar area outside the video feed
