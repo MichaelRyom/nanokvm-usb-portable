@@ -46,6 +46,7 @@ const App = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isCameraGranted, setIsCameraGranted] = useState(false);
   const [shouldSwapDimensions, setShouldSwapDimensions] = useState(false);
+  const [noSignal, setNoSignal] = useState(false);
 
   useVisibilityCapture();
 
@@ -62,6 +63,51 @@ const App = () => {
   useEffect(() => {
     setShouldSwapDimensions(videoRotation === 90 || videoRotation === 270);
   }, [videoRotation]);
+
+  // Detect when the video device isn't producing frames (Linux V4L2 firmware issue)
+  useEffect(() => {
+    if (videoState !== 'connected') {
+      setNoSignal(false);
+      return;
+    }
+
+    const video = document.getElementById('video') as HTMLVideoElement | null;
+    if (!video) return;
+
+    let gotFrame = false;
+    const videoEl = video as any;
+
+    // Use requestVideoFrameCallback to detect first frame
+    let vfcId: number | null = null;
+    if (typeof videoEl.requestVideoFrameCallback === 'function') {
+      vfcId = videoEl.requestVideoFrameCallback(() => {
+        gotFrame = true;
+        setNoSignal(false);
+      });
+    } else {
+      // Fallback: check currentTime after a delay
+      setTimeout(() => {
+        if (video.currentTime > 0) {
+          gotFrame = true;
+          setNoSignal(false);
+        }
+      }, 2000);
+    }
+
+    // If no frame after 10 seconds, show the no-signal warning
+    const timerId = window.setTimeout(() => {
+      if (!gotFrame) {
+        setNoSignal(true);
+      }
+    }, 10000);
+
+    return () => {
+      window.clearTimeout(timerId);
+      if (vfcId !== null && typeof videoEl.cancelVideoFrameCallback === 'function') {
+        videoEl.cancelVideoFrameCallback(vfcId);
+      }
+    };
+  }, [videoState]);
 
   // Global Ctrl+V handler - intercept paste when serial is connected
   useEffect(() => {
@@ -180,6 +226,16 @@ const App = () => {
     <>
       <DeviceModal />
       <PasteDialog />
+
+      {noSignal && (
+        <Alert
+          message="No video signal detected. Try unplugging and replugging the NanoKVM USB cable."
+          type="warning"
+          banner
+          closable
+          onClose={() => setNoSignal(false)}
+        />
+      )}
 
       {videoState === 'connected' && (
         <>
