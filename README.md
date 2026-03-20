@@ -118,6 +118,16 @@ portable/   # Rust binary that embeds and serves the browser build
 
 ## Changelog
 
+### v1.9.4
+- Fix mouse cursor wrapping when moving into letterbox/black bar area outside the video feed
+- Fix screenshot exiting fullscreen mode — uses direct download in fullscreen instead of save dialog
+- Fix menu not maintaining relative position when window is resized
+- Fix menu orientation toggle — grip handle now stays in place when rotating
+- Improve build system — Cargo now detects frontend asset changes automatically
+
+### v1.9.3
+- Fix Right Shift key not recognized on Windows (port upstream fix)
+
 ### v1.9.2
 - Fix screenshot save dialog not appearing on Windows Edge in app mode
 

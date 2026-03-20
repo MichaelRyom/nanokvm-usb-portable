@@ -16,11 +16,15 @@ function modeToIntervalMs(mode: CaptureMode): number | null {
   }
 }
 
+// Wait this long before actually pausing — prevents spurious triggers from
+// brief focus loss (system dialogs, taskbar clicks, device pickers, etc.)
+const PAUSE_DEBOUNCE_MS = 3000;
+
 // Duration to keep capture active during a background refresh
 const REFRESH_CAPTURE_DURATION = 800;
 
 // If no frames for this long while active, restart capture
-const WATCHDOG_TIMEOUT_MS = 3000;
+const WATCHDOG_TIMEOUT_MS = 5000;
 
 function getVideoElement(): HTMLVideoElement | null {
   return document.getElementById('video') as HTMLVideoElement | null;
@@ -45,6 +49,7 @@ export function useVisibilityCapture() {
 
   const refreshIntervalRef = useRef<number | null>(null);
   const refreshTimeoutRef = useRef<number | null>(null);
+  const pauseDebounceRef = useRef<number | null>(null);
   const lastFrameTimeRef = useRef<number>(Date.now());
 
   // Keep refs in sync for use in event callbacks
@@ -52,6 +57,13 @@ export function useVisibilityCapture() {
   const isRecordingRef = useRef(isRecording);
   captureModeRef.current = captureMode;
   isRecordingRef.current = isRecording;
+
+  function clearPauseDebounce() {
+    if (pauseDebounceRef.current !== null) {
+      window.clearTimeout(pauseDebounceRef.current);
+      pauseDebounceRef.current = null;
+    }
+  }
 
   function stopBackgroundRefresh() {
     if (refreshIntervalRef.current !== null) {
@@ -72,7 +84,6 @@ export function useVisibilityCapture() {
 
     refreshIntervalRef.current = window.setInterval(() => {
       if (isRecordingRef.current) return;
-      // Briefly start capture to grab a frame, then stop again
       startCapture().then(() => {
         refreshTimeoutRef.current = window.setTimeout(() => {
           if (document.hidden && !isRecordingRef.current) {
@@ -92,14 +103,26 @@ export function useVisibilityCapture() {
       if (isRecordingRef.current) return;
 
       if (document.hidden) {
-        stopCapture().then(() => {
-          startBackgroundRefresh();
-        });
+        // Debounce: only pause if the tab stays hidden for a few seconds.
+        // Prevents false triggers from system dialogs, device pickers, etc.
+        clearPauseDebounce();
+        pauseDebounceRef.current = window.setTimeout(() => {
+          // Re-check — tab might have become visible during the debounce
+          if (document.hidden && !isRecordingRef.current) {
+            stopCapture().then(() => {
+              startBackgroundRefresh();
+            });
+          }
+        }, PAUSE_DEBOUNCE_MS);
       } else {
+        // Tab became visible — cancel any pending pause and resume immediately
+        clearPauseDebounce();
         stopBackgroundRefresh();
-        startCapture().then(() => {
-          lastFrameTimeRef.current = Date.now();
-        });
+        if (camera.isPaused()) {
+          startCapture().then(() => {
+            lastFrameTimeRef.current = Date.now();
+          });
+        }
       }
     }
 
@@ -107,8 +130,8 @@ export function useVisibilityCapture() {
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearPauseDebounce();
       stopBackgroundRefresh();
-      // Ensure capture is running when effect cleans up (e.g., mode changed to 'live')
       if (camera.isPaused()) {
         startCapture();
       }
@@ -124,11 +147,12 @@ export function useVisibilityCapture() {
 
     let vfcId: number | null = null;
     let pollingId: number | null = null;
+    let hasReceivedFrame = false;
 
-    // Track frame arrival using requestVideoFrameCallback (preferred) or currentTime polling
     const videoEl = video as any;
     if (typeof videoEl.requestVideoFrameCallback === 'function') {
       function onFrame() {
+        hasReceivedFrame = true;
         lastFrameTimeRef.current = Date.now();
         vfcId = videoEl.requestVideoFrameCallback(onFrame);
       }
@@ -137,20 +161,23 @@ export function useVisibilityCapture() {
       let lastTime = video.currentTime;
       pollingId = window.setInterval(() => {
         if (video.currentTime !== lastTime) {
+          hasReceivedFrame = true;
           lastFrameTimeRef.current = Date.now();
           lastTime = video.currentTime;
         }
       }, 1000);
     }
 
-    // Watchdog check
+    // Watchdog — only triggers after at least one frame has been received
     const watchdogId = window.setInterval(() => {
+      if (!hasReceivedFrame) return;
       if (camera.isPaused()) return;
       if (!camera.isOpen()) return;
 
       const elapsed = Date.now() - lastFrameTimeRef.current;
       if (elapsed > WATCHDOG_TIMEOUT_MS) {
         console.warn('[watchdog] No frames for', elapsed, 'ms. Restarting capture.');
+        hasReceivedFrame = false;
         camera.open(camera.id, camera.width, camera.height, camera.audioId || undefined).then(() => {
           video.srcObject = camera.getStream();
           lastFrameTimeRef.current = Date.now();

@@ -65,8 +65,9 @@ export const Absolute = () => {
     // Mouse move event
     function handleMouseMove(e: MouseEvent): void {
       disableEvent(e);
-      const { x, y } = getCoordinate(e);
-      handleMouseEvent({ type: 'move', x, y });
+      const coord = getCoordinate(e);
+      if (!coord) return; // Outside rendered video area
+      handleMouseEvent({ type: 'move', x: coord.x, y: coord.y });
     }
 
     // Mouse wheel event
@@ -87,8 +88,8 @@ export const Absolute = () => {
       lastScrollTimeRef.current = currentTime;
     }
 
-    // Calculate mouse coordinate
-    function getCoordinate(event: { clientX: number; clientY: number }): { x: number; y: number } {
+    // Calculate mouse coordinate, returns null if outside the rendered video area
+    function getCoordinate(event: { clientX: number; clientY: number }): { x: number; y: number } | null {
       const rect = screen.getBoundingClientRect();
 
       const clientX = event.clientX;
@@ -97,7 +98,7 @@ export const Absolute = () => {
       if (!screen.videoWidth || !screen.videoHeight) {
         const x = (clientX - rect.left) / rect.width;
         const y = (clientY - rect.top) / rect.height;
-        return { x, y };
+        return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
       }
 
       const videoRatio = screen.videoWidth / screen.videoHeight;
@@ -118,6 +119,10 @@ export const Absolute = () => {
 
       const x = (clientX - rect.left - offsetX) / renderedWidth;
       const y = (clientY - rect.top - offsetY) / renderedHeight;
+
+      // Ignore coordinates outside the rendered video area (letterbox/pillarbox)
+      if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+
       return { x, y };
     }
 

@@ -10,7 +10,7 @@ const LONG_PRESS_DELAY = 800;
 export interface TouchHandlerOptions {
   scrollDirection: number;
   scrollInterval: number;
-  getCoordinate: (event: { clientX: number; clientY: number }) => { x: number; y: number };
+  getCoordinate: (event: { clientX: number; clientY: number }) => { x: number; y: number } | null;
   handleMouseEvent: (event: MouseAbsoluteEvent) => void;
   disableEvent: (event: Event) => void;
 }
@@ -67,8 +67,8 @@ export function createTouchHandlers(state: TouchState, options: TouchHandlerOpti
       clearTimeout(state.longPressTimer);
     }
 
-    const { x, y } = getCoordinate(touch);
-    handleMouseEvent({ type: 'move', x, y });
+    const coord = getCoordinate(touch);
+    if (coord) handleMouseEvent({ type: 'move', x: coord.x, y: coord.y });
 
     if (e.touches.length > 1) {
       return;
@@ -141,8 +141,8 @@ export function createTouchHandlers(state: TouchState, options: TouchHandlerOpti
     }
 
     if (state.isDragging || state.isLongPress) {
-      const { x, y } = getCoordinate(touch);
-      handleMouseEvent({ type: 'move', x, y });
+      const coord = getCoordinate(touch);
+      if (coord) handleMouseEvent({ type: 'move', x: coord.x, y: coord.y });
     }
   }
 

@@ -213,8 +213,8 @@ export const Screenshot = () => {
     const timestamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
     const filename = `screenshot-${timestamp}.png`;
 
-    // Try File System Access API for a native save dialog
-    if ('showSaveFilePicker' in window) {
+    // Try File System Access API for a native save dialog (skip in fullscreen — dialog exits fullscreen)
+    if ('showSaveFilePicker' in window && !document.fullscreenElement) {
       try {
         const handle = await (window as any).showSaveFilePicker({
           suggestedName: filename,

@@ -40,12 +40,14 @@ export const Menu = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(true);
   const [isVertical, setIsVertical] = useState(storage.getMenuOrientation() === 'vertical');
   const [menuBounds, setMenuBounds] = useState({ left: 0, right: 0, top: 0, bottom: 0 });
-  const [dragPosition, setDragPosition] = useState(() => {
+  const [dragPosition, setDragPosition] = useState({ x: 0, y: 0 });
+
+  const nodeRef = useRef<HTMLDivElement | null>(null);
+  // Store position as ratio (0-1) of available space so it scales with window size
+  const posRatioRef = useRef<{ x: number; y: number } | (() => { x: number; y: number })>(() => {
     const saved = storage.getMenuPosition();
     return saved ?? { x: 0, y: 0 };
   });
-
-  const nodeRef = useRef<HTMLDivElement | null>(null);
 
   const handleResize = useCallback(() => {
     if (!nodeRef.current) return;
@@ -64,11 +66,11 @@ export const Menu = () => {
       bottom: maxY
     });
 
-    // Clamp current position to stay within new bounds (e.g. after exiting fullscreen)
-    setDragPosition(prev => ({
-      x: Math.max(-10, Math.min(prev.x, maxX)),
-      y: Math.max(-10, Math.min(prev.y, maxY))
-    }));
+    // Convert stored ratio back to pixel position within new bounds
+    const ratio = typeof posRatioRef.current === 'function' ? posRatioRef.current() : posRatioRef.current;
+    const newX = Math.max(-10, Math.min(ratio.x * (maxX + 10) - 10, maxX));
+    const newY = Math.max(-10, Math.min(ratio.y * (maxY + 10) - 10, maxY));
+    setDragPosition({ x: newX, y: newY });
   }, []);
 
   useEffect(() => {
@@ -126,19 +128,32 @@ export const Menu = () => {
     const newIsVertical = !isVertical;
     setIsVertical(newIsVertical);
     storage.setMenuOrientation(newIsVertical ? 'vertical' : 'horizontal');
-    
-    // After orientation change, ensure menu stays on screen
-    // Use setTimeout to allow React to re-render with new dimensions
+
+    // Keep grip handle in place — just clamp to stay on screen with new dimensions
     setTimeout(() => {
       if (!nodeRef.current) return;
       const rect = nodeRef.current.getBoundingClientRect();
       const maxX = window.innerWidth - rect.width - 10;
       const maxY = window.innerHeight - rect.height - 10;
-      
-      setDragPosition(prev => ({
-        x: Math.min(prev.x, maxX),
-        y: Math.min(prev.y, maxY)
-      }));
+
+      setMenuBounds({ left: -10, top: -10, right: maxX, bottom: maxY });
+
+      setDragPosition(prev => {
+        const x = Math.max(-10, Math.min(prev.x, maxX));
+        const y = Math.max(-10, Math.min(prev.y, maxY));
+        // Update stored ratio to match clamped position
+        const rangeX = maxX + 10;
+        const rangeY = maxY + 10;
+        posRatioRef.current = {
+          x: rangeX > 0 ? (x + 10) / rangeX : 0,
+          y: rangeY > 0 ? (y + 10) / rangeY : 0
+        };
+        storage.setMenuPosition(
+          rangeX > 0 ? (x + 10) / rangeX : 0,
+          rangeY > 0 ? (y + 10) / rangeY : 0
+        );
+        return { x, y };
+      });
     }, 0);
   }
 
@@ -150,7 +165,13 @@ export const Menu = () => {
       position={dragPosition}
       onDrag={(_, data) => {
         setDragPosition({ x: data.x, y: data.y });
-        storage.setMenuPosition(data.x, data.y);
+        // Store as ratio of available space
+        const rangeX = menuBounds.right + 10; // total available range (from -10 to right)
+        const rangeY = menuBounds.bottom + 10;
+        const ratioX = rangeX > 0 ? (data.x + 10) / rangeX : 0;
+        const ratioY = rangeY > 0 ? (data.y + 10) / rangeY : 0;
+        posRatioRef.current = { x: ratioX, y: ratioY };
+        storage.setMenuPosition(ratioX, ratioY);
       }}
     >
       <div
