@@ -12,4 +12,13 @@ fn main() {
         .unwrap()
         .as_secs()))
         .unwrap();
+
+    // Linux-only: link libch932x for hidraw-based CH9329 communication.
+    #[cfg(target_os = "linux")]
+    {
+        let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+        println!("cargo:rustc-link-search=native={}/libs/linux-x64", manifest_dir);
+        println!("cargo:rustc-link-lib=static=ch932x");
+        println!("cargo:rerun-if-changed=libs/linux-x64/libch932x.a");
+    }
 }

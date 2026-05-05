@@ -8,6 +8,9 @@ use rust_embed::Embed;
 use std::net::SocketAddr;
 use std::process::{Child, Command};
 
+mod hid_ffi;
+mod hid_bridge;
+
 
 #[derive(Embed)]
 #[folder = "../browser/dist/"]
@@ -238,9 +241,15 @@ async fn main() {
     #[cfg(target_os = "linux")]
     check_linux_serial_setup();
 
-    let app = Router::new()
+    #[allow(unused_mut)]
+    let mut app = Router::new()
         .route("/api/health", get(|| async { "ok" }))
         .fallback(get(serve_asset));
+
+    #[cfg(target_os = "linux")]
+    {
+        app = app.route("/ws/hid", get(hid_bridge::linux::ws_hid_handler));
+    }
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
     let url = if debug_mode {
