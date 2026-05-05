@@ -19,8 +19,55 @@ pub mod linux {
     // Value: _IOR('H', 0x01, int) = 0x80044801
     const HIDIOCGRDESCSIZE: libc::c_ulong = 0x80044801;
 
-    /// Probe every /dev/hidrawN to find the first device whose HID report
-    /// descriptor is exactly 37 bytes — the CH9329 signature.
+    /// WCH vendor ID — shared by CH9329 across all configurations.
+    const WCH_VID: u32 = 0x1A86;
+
+    /// Read the HID report descriptor size for a given hidraw device name.
+    /// Returns None if the device cannot be opened or the ioctl fails.
+    fn hidraw_desc_size(name: &str) -> Option<c_int> {
+        let dev_path = format!("/dev/{}", name);
+        let path_c = CString::new(dev_path.as_bytes()).ok()?;
+        // SAFETY: standard POSIX open; result is checked immediately.
+        let raw_fd = unsafe { libc::open(path_c.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK) };
+        if raw_fd < 0 {
+            return None;
+        }
+        let mut desc_size: c_int = 0;
+        // SAFETY: HIDIOCGRDESCSIZE writes exactly one `int` into desc_size.
+        let ret = unsafe { libc::ioctl(raw_fd, HIDIOCGRDESCSIZE, &mut desc_size) };
+        // SAFETY: closing a valid fd.
+        unsafe { libc::close(raw_fd) };
+        if ret == 0 { Some(desc_size) } else { None }
+    }
+
+    /// Read the USB VID and PID for a hidraw device from its sysfs uevent file.
+    ///
+    /// The uevent line looks like:  HID_ID=0003:00001A86:0000FE00
+    ///   field[0] = bus type (0003 = USB)
+    ///   field[1] = VID as 8-digit hex
+    ///   field[2] = PID as 8-digit hex
+    fn hidraw_usb_ids(name: &str) -> Option<(u32, u32)> {
+        let path = format!("/sys/class/hidraw/{}/device/uevent", name);
+        let content = std::fs::read_to_string(&path).ok()?;
+        for line in content.lines() {
+            if let Some(rest) = line.strip_prefix("HID_ID=") {
+                let parts: Vec<&str> = rest.splitn(3, ':').collect();
+                if parts.len() == 3 {
+                    let vid = u32::from_str_radix(parts[1], 16).ok()?;
+                    let pid = u32::from_str_radix(parts[2], 16).ok()?;
+                    return Some((vid, pid));
+                }
+            }
+        }
+        None
+    }
+
+    /// Probe every /dev/hidrawN to find the CH9329 HID chip.
+    ///
+    /// Detection strategy (in priority order):
+    ///   1. HID report descriptor size == 37  — the NanoKVM-configured CH9329 signature.
+    ///   2. USB VID == 0x1A86 (WCH) with any descriptor size  — catches factory-reset
+    ///      CH9329 devices whose descriptor size was changed by SET_DEFAULT_CFG (0x0C).
     pub fn find_ch9329_device() -> Option<String> {
         let sys_dir = std::path::Path::new("/sys/class/hidraw");
         let entries = match std::fs::read_dir(sys_dir) {
@@ -41,31 +88,23 @@ pub mod linux {
             na.cmp(&nb)
         });
 
+        // Pass 1: exact descriptor-size match (NanoKVM default configuration).
         for name in &names {
-            let dev_path = format!("/dev/{}", name);
-
-            // Open the raw hidraw node (not through libch932x) to issue the ioctl.
-            let path_c = match CString::new(dev_path.as_bytes()) {
-                Ok(c) => c,
-                Err(_) => continue,
-            };
-
-            // SAFETY: standard POSIX open; we check the result immediately.
-            let raw_fd = unsafe {
-                libc::open(path_c.as_ptr(), libc::O_RDONLY | libc::O_NONBLOCK)
-            };
-            if raw_fd < 0 {
-                continue;
+            if hidraw_desc_size(name) == Some(37) {
+                return Some(format!("/dev/{}", name));
             }
+        }
 
-            let mut desc_size: c_int = 0;
-            // SAFETY: HIDIOCGRDESCSIZE writes exactly one `int` into desc_size.
-            let ret = unsafe { libc::ioctl(raw_fd, HIDIOCGRDESCSIZE, &mut desc_size) };
-            // SAFETY: closing a valid fd.
-            unsafe { libc::close(raw_fd) };
-
-            if ret == 0 && desc_size == 37 {
-                return Some(dev_path);
+        // Pass 2: WCH VID match (factory-reset or non-standard CH9329 configuration).
+        // SET_DEFAULT_CFG (0x0C) resets the chip's VID/PID and descriptor to factory
+        // defaults, which changes the descriptor size away from 37.
+        for name in &names {
+            if let Some((vid, _pid)) = hidraw_usb_ids(name) {
+                if vid == WCH_VID {
+                    let dev_path = format!("/dev/{}", name);
+                    eprintln!("[hid-bridge] Found WCH device (factory-reset CH9329?) at {}", dev_path);
+                    return Some(dev_path);
+                }
             }
         }
 
