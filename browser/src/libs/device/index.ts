@@ -2,6 +2,7 @@ import { isDebug } from '@/libs/debug.ts';
 
 import { CmdEvent, CmdPacket, findResponseFrame, InfoPacket } from './proto.ts';
 import { SerialPort } from './serial-port.ts';
+import type { WebSerialPort } from './serial-port.ts';
 import { WsPort } from './ws-port.ts';
 
 // Diagnostic reads use readFrame() which exits as soon as a complete CH9329
@@ -19,6 +20,9 @@ export type IPort = {
   read(minSize: number, delayAfterRead?: number): Promise<number[]>;
   readFrame(): Promise<number[]>;
 };
+
+/** Baud rates to probe during auto-detect, in priority order. */
+export const BAUD_RATES = [9600, 57600, 19200, 38400, 115200] as const;
 
 export class Device {
   addr: number;
@@ -49,6 +53,31 @@ export class Device {
    */
   private get port(): IPort {
     return this._port;
+  }
+
+  /**
+   * Try each baud rate in BAUD_RATES order until GET_INFO receives a valid
+   * response.  Leaves the serialPort open at the working rate and returns it.
+   * Throws if no baud rate produces a response.
+   */
+  async autoDetectBaudRate(options: {
+    port: WebSerialPort;
+    onDisconnect?: () => void;
+  }): Promise<number> {
+    const infoCmd = new CmdPacket(this.addr, CmdEvent.GET_INFO).encode();
+    for (const baudRate of BAUD_RATES) {
+      await this.serialPort.init({ port: options.port, baudRate, onDisconnect: options.onDisconnect });
+      this.serialPort.drain();
+      await this.serialPort.write(infoCmd);
+      const rsp = await this.serialPort.readFrame();
+      const frame = findResponseFrame(rsp, CmdEvent.GET_INFO | 0x80);
+      if (frame) {
+        // Port stays open — caller can proceed normally.
+        return baudRate;
+      }
+      await this.serialPort.close();
+    }
+    throw new Error('No response at any baud rate. Check device connection.');
   }
 
   /**

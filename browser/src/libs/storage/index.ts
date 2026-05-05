@@ -258,6 +258,23 @@ export function setMenuPosition(x: number, y: number): void {
   localStorage.setItem(MENU_POSITION_KEY, JSON.stringify({ x, y }));
 }
 
+const BAUD_RATE_KEY = 'nanokvm-usb-baud-rate';
+
+export type BaudRateSetting = 'auto' | 9600 | 19200 | 38400 | 57600 | 115200;
+const VALID_BAUD_RATES = [9600, 19200, 38400, 57600, 115200] as const;
+
+export function getBaudRate(): BaudRateSetting {
+  const value = localStorage.getItem(BAUD_RATE_KEY);
+  if (!value || value === 'auto') return 'auto';
+  const num = Number(value);
+  if ((VALID_BAUD_RATES as readonly number[]).includes(num)) return num as BaudRateSetting;
+  return 'auto';
+}
+
+export function setBaudRate(rate: BaudRateSetting): void {
+  localStorage.setItem(BAUD_RATE_KEY, String(rate));
+}
+
 const CAPTURE_MODE_KEY = 'nanokvm-usb-capture-mode';
 
 export type CaptureMode = 'live' | 'pause' | '1s' | '5s' | '30s' | '1min' | '5min';

@@ -3,6 +3,7 @@ import { atom } from 'jotai';
 import type { MenuConfig } from '@/libs/menu-config';
 import { DEFAULT_MENU_CONFIG } from '@/libs/menu-config';
 import * as storage from '@/libs/storage';
+import type { BaudRateSetting } from '@/libs/storage';
 import type { Resolution, Rotation } from '@/types.ts';
 
 type VideoState = 'disconnected' | 'connecting' | 'connected';
@@ -21,6 +22,9 @@ export const videoDeviceIdAtom = atom('');
 export const videoStateAtom = atom<VideoState>('disconnected');
 
 export const serialStateAtom = atom<SerialState>('disconnected');
+
+export type { BaudRateSetting };
+export const baudRateAtom = atom<BaudRateSetting>(storage.getBaudRate());
 
 // Menu configuration atom - initialized from storage
 export const menuConfigAtom = atom<MenuConfig>(storage.getMenuConfig() ?? DEFAULT_MENU_CONFIG);

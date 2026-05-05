@@ -1,6 +1,6 @@
 import { isDisconnectError, raceWithTimeout } from './utils';
 
-type WebSerialPort = {
+export type WebSerialPort = {
   open: (options: { baudRate: number }) => Promise<void>;
   close: () => Promise<void>;
   readable: ReadableStream<Uint8Array> | null;
