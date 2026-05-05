@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Button } from 'antd';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
 import { serialStateAtom } from '@/jotai/device.ts';
-import { device } from '@/libs/device';
+import { Device, device } from '@/libs/device';
 
 type SerialPortProps = {
   onDisconnect: () => void;
@@ -15,13 +15,31 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
   const { t } = useTranslation();
 
   const [serialState, setSerialState] = useAtom(serialStateAtom);
+  const wsBridgeAttempted = useRef(false);
 
   useEffect(() => {
-    const isWebSerialSupported = 'serial' in navigator;
-    if (!isWebSerialSupported) {
-      setSerialState('notSupported');
-    }
-  }, [setSerialState]);
+    // Only probe once per mount.
+    if (wsBridgeAttempted.current) return;
+    wsBridgeAttempted.current = true;
+
+    const tryWsBridge = async () => {
+      setSerialState('connecting');
+      const wsPort = await Device.tryConnectWsBridge(onDisconnect);
+      if (wsPort) {
+        // Replace the SerialPort instance with the WsPort so Device uses it.
+        // WsPort satisfies the same IPort interface used by SerialPort.
+        device.setPort(wsPort);
+        setSerialState('connected');
+        return;
+      }
+
+      // Bridge unavailable — fall back to WebSerial.
+      const isWebSerialSupported = 'serial' in navigator;
+      setSerialState(isWebSerialSupported ? 'disconnected' : 'notSupported');
+    };
+
+    void tryWsBridge();
+  }, [setSerialState, onDisconnect]);
 
   const selectSerialPort = async () => {
     if (serialState === 'connecting') return;
@@ -29,9 +47,7 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
     setErrMsg('');
 
     try {
-      const port = await navigator.serial.requestPort({
-        filters: [{ usbVendorId: 0x1a86, usbProductId: 0x7523 }] // CH340 (NanoKVM)
-      });
+      const port = await navigator.serial.requestPort();
       await device.serialPort.init({ port, onDisconnect });
       setSerialState('connected');
     } catch (err) {
@@ -41,13 +57,14 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
     }
   };
 
-  if (serialState === 'notSupported') {
+  // Connected via WS bridge or WebSerial not supported — no button needed.
+  if (serialState === 'notSupported' || serialState === 'connected') {
     return null;
   }
 
   return (
     <Button
-      type={serialState === 'connected' ? 'primary' : 'default'}
+      type="default"
       className="w-[250px]"
       loading={serialState === 'connecting'}
       onClick={selectSerialPort}
