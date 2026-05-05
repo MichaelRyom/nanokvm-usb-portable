@@ -20,6 +20,22 @@ export class Device {
     this.debug = isDebug();
   }
 
+  /**
+   * Send RESET (0x0F) and wait for the chip to reinitialise.
+   * Used as a recovery step when the chip gives no/invalid response,
+   * e.g. after a USB replug. Mirrors the One-KVM fix:
+   * https://github.com/mofeng-git/One-KVM/commit/e87942a5a9893918d0ce7ea015dd712ddb4b1793
+   */
+  private async tryAutoRecover(): Promise<void> {
+    try {
+      const resetCmd = new CmdPacket(this.addr, CmdEvent.RESET).encode();
+      await this.serialPort.write(resetCmd);
+    } catch {
+      // best-effort – ignore write errors during recovery
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
   async getInfo(): Promise<InfoPacket> {
     this.serialPort.drain();
     const data = new CmdPacket(this.addr, CmdEvent.GET_INFO).encode();
@@ -27,7 +43,14 @@ export class Device {
     const rsp = await this.serialPort.read(DIAG_READ_SIZE);
     const frame = findResponseFrame(rsp, CmdEvent.GET_INFO | 0x80);
     if (!frame) {
-      throw new Error('no GET_INFO response');
+      // Chip may be in a bad state after replug – send reset and retry once
+      await this.tryAutoRecover();
+      this.serialPort.drain();
+      await this.serialPort.write(data);
+      const rsp2 = await this.serialPort.read(DIAG_READ_SIZE);
+      const frame2 = findResponseFrame(rsp2, CmdEvent.GET_INFO | 0x80);
+      if (!frame2) throw new Error('no GET_INFO response');
+      return new InfoPacket(frame2.DATA);
     }
     return new InfoPacket(frame.DATA);
   }
@@ -82,7 +105,15 @@ export class Device {
     const data = new CmdPacket(this.addr, CmdEvent.GET_PARA_CFG).encode();
     await this.serialPort.write(data);
     const rsp = await this.serialPort.read(DIAG_READ_SIZE);
-    return findResponseFrame(rsp, CmdEvent.GET_PARA_CFG | 0x80);
+    const frame = findResponseFrame(rsp, CmdEvent.GET_PARA_CFG | 0x80);
+    if (!frame) {
+      await this.tryAutoRecover();
+      this.serialPort.drain();
+      await this.serialPort.write(data);
+      const rsp2 = await this.serialPort.read(DIAG_READ_SIZE);
+      return findResponseFrame(rsp2, CmdEvent.GET_PARA_CFG | 0x80);
+    }
+    return frame;
   }
 
   /** GET_USB_STRING (0x0A): type 0=manufacturer, 1=product, 2=serial. */
@@ -91,7 +122,15 @@ export class Device {
     const data = new CmdPacket(this.addr, CmdEvent.GET_USB_STRING, [type]).encode();
     await this.serialPort.write(data);
     const rsp = await this.serialPort.read(DIAG_READ_SIZE);
-    return findResponseFrame(rsp, CmdEvent.GET_USB_STRING | 0x80);
+    const frame = findResponseFrame(rsp, CmdEvent.GET_USB_STRING | 0x80);
+    if (!frame) {
+      await this.tryAutoRecover();
+      this.serialPort.drain();
+      await this.serialPort.write(data);
+      const rsp2 = await this.serialPort.read(DIAG_READ_SIZE);
+      return findResponseFrame(rsp2, CmdEvent.GET_USB_STRING | 0x80);
+    }
+    return frame;
   }
 }
 
