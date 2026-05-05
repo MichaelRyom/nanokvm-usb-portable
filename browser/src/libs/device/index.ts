@@ -3,11 +3,10 @@ import { isDebug } from '@/libs/debug.ts';
 import { CmdEvent, CmdPacket, findResponseFrame, InfoPacket } from './proto.ts';
 import { SerialPort } from './serial-port.ts';
 
-// Diagnostic reads ask for far more bytes than any single response, so the
-// SerialPort.read() call always waits the full timeout and returns everything
-// the rx pump accumulated. findResponseFrame() then picks out the real
-// response from any preceding stale HID ack frames.
-const DIAG_READ_SIZE = 4096;
+// Diagnostic reads use readFrame() which exits as soon as a complete CH9329
+// frame is detected in the buffer, rather than waiting the full timeout.
+// findResponseFrame() then picks out the matching response from any preceding
+// stale HID ack frames.
 
 export class Device {
   addr: number;
@@ -40,14 +39,14 @@ export class Device {
     this.serialPort.drain();
     const data = new CmdPacket(this.addr, CmdEvent.GET_INFO).encode();
     await this.serialPort.write(data);
-    const rsp = await this.serialPort.read(DIAG_READ_SIZE);
+    const rsp = await this.serialPort.readFrame();
     const frame = findResponseFrame(rsp, CmdEvent.GET_INFO | 0x80);
     if (!frame) {
       // Chip may be in a bad state after replug – send reset and retry once
       await this.tryAutoRecover();
       this.serialPort.drain();
       await this.serialPort.write(data);
-      const rsp2 = await this.serialPort.read(DIAG_READ_SIZE);
+      const rsp2 = await this.serialPort.readFrame();
       const frame2 = findResponseFrame(rsp2, CmdEvent.GET_INFO | 0x80);
       if (!frame2) throw new Error('no GET_INFO response');
       return new InfoPacket(frame2.DATA);
@@ -104,13 +103,13 @@ export class Device {
     this.serialPort.drain();
     const data = new CmdPacket(this.addr, CmdEvent.GET_PARA_CFG).encode();
     await this.serialPort.write(data);
-    const rsp = await this.serialPort.read(DIAG_READ_SIZE);
+    const rsp = await this.serialPort.readFrame();
     const frame = findResponseFrame(rsp, CmdEvent.GET_PARA_CFG | 0x80);
     if (!frame) {
       await this.tryAutoRecover();
       this.serialPort.drain();
       await this.serialPort.write(data);
-      const rsp2 = await this.serialPort.read(DIAG_READ_SIZE);
+      const rsp2 = await this.serialPort.readFrame();
       return findResponseFrame(rsp2, CmdEvent.GET_PARA_CFG | 0x80);
     }
     return frame;
@@ -121,13 +120,13 @@ export class Device {
     this.serialPort.drain();
     const data = new CmdPacket(this.addr, CmdEvent.GET_USB_STRING, [type]).encode();
     await this.serialPort.write(data);
-    const rsp = await this.serialPort.read(DIAG_READ_SIZE);
+    const rsp = await this.serialPort.readFrame();
     const frame = findResponseFrame(rsp, CmdEvent.GET_USB_STRING | 0x80);
     if (!frame) {
       await this.tryAutoRecover();
       this.serialPort.drain();
       await this.serialPort.write(data);
-      const rsp2 = await this.serialPort.read(DIAG_READ_SIZE);
+      const rsp2 = await this.serialPort.readFrame();
       return findResponseFrame(rsp2, CmdEvent.GET_USB_STRING | 0x80);
     }
     return frame;

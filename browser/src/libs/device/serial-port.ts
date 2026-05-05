@@ -172,6 +172,41 @@ export class SerialPort {
     return result;
   }
 
+  /**
+   * Wait until a complete CH9329 frame (0x57 0xAB header + length-prefixed body)
+   * is present in the rx buffer, then return all buffered bytes.
+   *
+   * Exits early as soon as the frame is complete — same behaviour as the
+   * ayufan ch9329-web reference implementation — instead of waiting the full
+   * READ_TIMEOUT for an arbitrary byte count.  Falls back to the timeout if no
+   * valid frame header is found (e.g. error conditions).
+   */
+  async readFrame(): Promise<number[]> {
+    if (!this.reader) {
+      throw new Error('Serial port not initialized');
+    }
+
+    const startTime = Date.now();
+    while (Date.now() - startTime < this.READ_TIMEOUT) {
+      const buf = this.rxBuffer;
+      // Scan for CH9329 frame header 0x57 0xAB
+      for (let i = 0; i + 5 < buf.length; i++) {
+        if (buf[i] === 0x57 && buf[i + 1] === 0xab) {
+          const frameLen = buf[i + 4]; // data payload length
+          // Full frame = header(2) + addr(1) + cmd(1) + len(1) + data(frameLen) + sum(1)
+          if (buf.length >= i + 6 + frameLen) {
+            // Complete frame is in the buffer — return everything accumulated so far
+            return this.rxBuffer.splice(0, this.rxBuffer.length);
+          }
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    // Timeout — return whatever accumulated (may be empty or partial)
+    return this.rxBuffer.splice(0, this.rxBuffer.length);
+  }
+
   async close(): Promise<void> {
     try {
       this.rxLoopAbort = true;
