@@ -47,6 +47,8 @@ echo "--- Building Linux (x86_64) ---"
 (cd "$PORTABLE_DIR" && cargo build --release --target x86_64-unknown-linux-gnu)
 cp "$PORTABLE_DIR/target/x86_64-unknown-linux-gnu/release/nanokvm-usb-portable" \
    "$VERSION_DIR/nanokvm-usb-portable-v${VERSION}-linux-x86_64"
+ln -sf "nanokvm-usb-portable-v${VERSION}-linux-x86_64" \
+   "$VERSION_DIR/nanokvm-usb-portable-linux-x86_64"
 
 # --- Build Windows binary ---
 echo ""
