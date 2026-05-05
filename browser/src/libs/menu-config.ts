@@ -1,5 +1,5 @@
 // Menu item identifiers
-export type MenuItemId = 
+export type MenuItemId =
   | 'video'
   | 'audio'
   | 'serialPort'
@@ -7,6 +7,7 @@ export type MenuItemId =
   | 'mouse'
   | 'recorder'
   | 'screenshot'
+  | 'reset'
   | 'settings'
   | 'fullscreen';
 
@@ -38,7 +39,7 @@ export interface MenuConfig {
 }
 
 // Items that require serial connection to function
-export const SERIAL_REQUIRED_ITEMS: MenuItemId[] = ['serialPort', 'keyboard', 'mouse'];
+export const SERIAL_REQUIRED_ITEMS: MenuItemId[] = ['serialPort', 'keyboard', 'mouse', 'reset'];
 
 // Items that cannot be hidden
 export const PROTECTED_ITEMS: MenuItemId[] = ['settings'];
@@ -52,7 +53,7 @@ export const DEFAULT_SETTINGS_SUB_ITEMS: SettingsSubItemId[] = ['settings.langua
 
 // Default menu configuration
 export const DEFAULT_MENU_CONFIG: MenuConfig = {
-  visibleItems: ['video', 'audio', 'serialPort', 'keyboard', 'mouse', 'recorder', 'screenshot', 'settings', 'fullscreen'],
+  visibleItems: ['video', 'audio', 'serialPort', 'keyboard', 'mouse', 'recorder', 'screenshot', 'reset', 'settings', 'fullscreen'],
   hiddenItems: [],
   subMenus: {
     video: [...DEFAULT_VIDEO_SUB_ITEMS],
@@ -91,6 +92,7 @@ export const MENU_ITEMS_META: MenuItemMeta[] = [
   { id: 'mouse', labelKey: 'menu.mouse', defaultLabel: 'Mouse', requiresSerial: true, isProtected: false },
   { id: 'recorder', labelKey: 'menu.recorder', defaultLabel: 'Recorder', requiresSerial: false, isProtected: false },
   { id: 'screenshot', labelKey: 'menu.screenshot', defaultLabel: 'Screenshot', requiresSerial: false, isProtected: false },
+  { id: 'reset', labelKey: 'menu.reset', defaultLabel: 'Reset Device', requiresSerial: true, isProtected: false },
   { id: 'settings', labelKey: 'menu.settings', defaultLabel: 'Settings', requiresSerial: false, isProtected: true },
   { id: 'fullscreen', labelKey: 'menu.fullscreen', defaultLabel: 'Fullscreen', requiresSerial: false, isProtected: false },
 ];

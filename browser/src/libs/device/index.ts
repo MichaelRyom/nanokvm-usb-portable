@@ -40,6 +40,14 @@ export class Device {
     }
     await this.serialPort.write(cmdData);
   }
+
+  async reset(): Promise<void> {
+    const cmdData = new CmdPacket(this.addr, CmdEvent.RESET).encode();
+    if (this.debug) {
+      console.debug('[device] reset');
+    }
+    await this.serialPort.write(cmdData);
+  }
 }
 
 export const device = new Device();
