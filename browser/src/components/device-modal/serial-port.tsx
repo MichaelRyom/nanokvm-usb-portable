@@ -1,10 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { Button, Select } from 'antd';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
 import { baudRateAtom, serialStateAtom } from '@/jotai/device.ts';
-import { Device, device } from '@/libs/device';
+import { device } from '@/libs/device';
 import * as storage from '@/libs/storage';
 
 const BAUD_RATE_OPTIONS = [
@@ -26,31 +26,12 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
 
   const [serialState, setSerialState] = useAtom(serialStateAtom);
   const [baudRate, setBaudRate] = useAtom(baudRateAtom);
-  const wsBridgeAttempted = useRef(false);
 
   useEffect(() => {
-    // Only probe once per mount.
-    if (wsBridgeAttempted.current) return;
-    wsBridgeAttempted.current = true;
-
-    const tryWsBridge = async () => {
-      setSerialState('connecting');
-      const wsPort = await Device.tryConnectWsBridge(onDisconnect);
-      if (wsPort) {
-        // Replace the SerialPort instance with the WsPort so Device uses it.
-        // WsPort satisfies the same IPort interface used by SerialPort.
-        device.setPort(wsPort);
-        setSerialState('connected');
-        return;
-      }
-
-      // Bridge unavailable — fall back to WebSerial.
-      const isWebSerialSupported = 'serial' in navigator;
-      setSerialState(isWebSerialSupported ? 'disconnected' : 'notSupported');
-    };
-
-    void tryWsBridge();
-  }, [setSerialState, onDisconnect]);
+    if (!('serial' in navigator)) {
+      setSerialState('notSupported');
+    }
+  }, [setSerialState]);
 
   const handleBaudRateChange = (value: storage.BaudRateSetting) => {
     setBaudRate(value);
@@ -80,7 +61,7 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
     }
   };
 
-  // Connected via WS bridge or WebSerial not supported — no UI needed.
+  // WebSerial not supported or already connected — no UI needed.
   if (serialState === 'notSupported' || serialState === 'connected') {
     return null;
   }
