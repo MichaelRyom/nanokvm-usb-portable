@@ -92,7 +92,7 @@ export const MENU_ITEMS_META: MenuItemMeta[] = [
   { id: 'mouse', labelKey: 'menu.mouse', defaultLabel: 'Mouse', requiresSerial: true, isProtected: false },
   { id: 'recorder', labelKey: 'menu.recorder', defaultLabel: 'Recorder', requiresSerial: false, isProtected: false },
   { id: 'screenshot', labelKey: 'menu.screenshot', defaultLabel: 'Screenshot', requiresSerial: false, isProtected: false },
-  { id: 'reset', labelKey: 'menu.reset', defaultLabel: 'Reset Device', requiresSerial: true, isProtected: false },
+  { id: 'reset', labelKey: 'menu.reset', defaultLabel: 'Device tools', requiresSerial: true, isProtected: false },
   { id: 'settings', labelKey: 'menu.settings', defaultLabel: 'Settings', requiresSerial: false, isProtected: true },
   { id: 'fullscreen', labelKey: 'menu.fullscreen', defaultLabel: 'Fullscreen', requiresSerial: false, isProtected: false },
 ];

@@ -48,6 +48,29 @@ export class Device {
     }
     await this.serialPort.write(cmdData);
   }
+
+  /** Send a raw CH9329 command byte with optional data payload, fire-and-forget. */
+  async sendCommand(cmd: number, data: number[] = []): Promise<void> {
+    const cmdData = new CmdPacket(this.addr, cmd, data).encode();
+    await this.serialPort.write(cmdData);
+  }
+
+  /** Send a command and read up to maxBytes of response. Returns raw bytes. */
+  async sendAndRead(cmd: number, data: number[] = [], maxBytes: number = 64): Promise<number[]> {
+    const cmdData = new CmdPacket(this.addr, cmd, data).encode();
+    await this.serialPort.write(cmdData);
+    return await this.serialPort.read(maxBytes);
+  }
+
+  /** GET_PARA_CFG (0x08): returns 50-byte parameter config. */
+  async getParaCfg(): Promise<number[]> {
+    return await this.sendAndRead(CmdEvent.GET_PARA_CFG, [], 56);
+  }
+
+  /** GET_USB_STRING (0x0A): type 0=manufacturer, 1=product, 2=serial. */
+  async getUsbString(type: number): Promise<number[]> {
+    return await this.sendAndRead(CmdEvent.GET_USB_STRING, [type], 80);
+  }
 }
 
 export const device = new Device();
