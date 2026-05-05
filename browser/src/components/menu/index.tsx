@@ -15,6 +15,7 @@ import { Keyboard } from './keyboard';
 import { Mouse } from './mouse';
 import { PromotedSubMenuItem } from './promoted-items';
 import { Recorder } from './recorder';
+import { Reset } from './reset';
 import { Screenshot } from './screenshot';
 import { SerialPort } from './serial-port';
 import { Settings } from './settings';
@@ -29,6 +30,7 @@ const MENU_COMPONENTS: Record<MenuItemId, React.FC> = {
   mouse: Mouse,
   recorder: Recorder,
   screenshot: Screenshot,
+  reset: Reset,
   settings: Settings,
   fullscreen: Fullscreen,
 };

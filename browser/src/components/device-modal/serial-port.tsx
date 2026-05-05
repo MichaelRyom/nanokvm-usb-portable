@@ -1,10 +1,20 @@
 import { useEffect } from 'react';
-import { Button } from 'antd';
+import { Button, Select } from 'antd';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
-import { serialStateAtom } from '@/jotai/device.ts';
+import { baudRateAtom, serialStateAtom } from '@/jotai/device.ts';
 import { device } from '@/libs/device';
+import * as storage from '@/libs/storage';
+
+const BAUD_RATE_OPTIONS = [
+  { label: 'Auto', value: 'auto' },
+  { label: '9600', value: 9600 },
+  { label: '19200', value: 19200 },
+  { label: '38400', value: 38400 },
+  { label: '57600', value: 57600 },
+  { label: '115200', value: 115200 }
+];
 
 type SerialPortProps = {
   onDisconnect: () => void;
@@ -15,13 +25,18 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
   const { t } = useTranslation();
 
   const [serialState, setSerialState] = useAtom(serialStateAtom);
+  const [baudRate, setBaudRate] = useAtom(baudRateAtom);
 
   useEffect(() => {
-    const isWebSerialSupported = 'serial' in navigator;
-    if (!isWebSerialSupported) {
+    if (!('serial' in navigator)) {
       setSerialState('notSupported');
     }
   }, [setSerialState]);
+
+  const handleBaudRateChange = (value: storage.BaudRateSetting) => {
+    setBaudRate(value);
+    storage.setBaudRate(value);
+  };
 
   const selectSerialPort = async () => {
     if (serialState === 'connecting') return;
@@ -29,30 +44,53 @@ export const SerialPort = ({ setErrMsg, onDisconnect }: SerialPortProps) => {
     setErrMsg('');
 
     try {
-      const port = await navigator.serial.requestPort({
-        filters: [{ usbVendorId: 0x1a86, usbProductId: 0x7523 }] // CH340 (NanoKVM)
-      });
-      await device.serialPort.init({ port, onDisconnect });
+      const port = await navigator.serial.requestPort();
+
+      if (baudRate === 'auto') {
+        await device.autoDetectBaudRate({ port, onDisconnect });
+      } else {
+        await device.serialPort.init({ port, baudRate, onDisconnect });
+      }
+
       setSerialState('connected');
     } catch (err) {
       console.error(err);
       setSerialState('disconnected');
-      setErrMsg(t('serial.failed'));
+      const msg = err instanceof Error ? err.message : t('serial.failed');
+      setErrMsg(msg);
     }
   };
 
-  if (serialState === 'notSupported') {
+  // WebSerial not supported or already connected — no UI needed.
+  if (serialState === 'notSupported' || serialState === 'connected') {
     return null;
   }
 
+  const isConnecting = serialState === 'connecting';
+
   return (
-    <Button
-      type={serialState === 'connected' ? 'primary' : 'default'}
-      className="w-[250px]"
-      loading={serialState === 'connecting'}
-      onClick={selectSerialPort}
-    >
-      {t('modal.selectSerial')}
-    </Button>
+    <div className="flex flex-col items-center space-y-3">
+      <div className="flex items-center space-x-2">
+        <span className="text-xs text-gray-400">Baud rate</span>
+        <Select
+          size="small"
+          value={baudRate}
+          onChange={handleBaudRateChange}
+          disabled={isConnecting}
+          options={BAUD_RATE_OPTIONS}
+          className="w-28"
+        />
+      </div>
+      <Button
+        type="default"
+        className="w-[250px]"
+        loading={isConnecting}
+        onClick={selectSerialPort}
+      >
+        {isConnecting && baudRate === 'auto'
+          ? 'Scanning...'
+          : t('modal.selectSerial')}
+      </Button>
+    </div>
   );
 };
