@@ -22,6 +22,11 @@ export class SerialPort {
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
   private onDisconnect?: () => void;
+  // A continuous background pump owns the only reader.read() call. Bytes land
+  // in rxBuffer; read() drains them. This avoids leaving "ghost" pending reads
+  // after a timeout (which would silently swallow the next response).
+  private rxBuffer: number[] = [];
+  private rxLoopAbort = false;
 
   private disconnectHandler = (event: Event) => {
     if (event.target === this.instance) {
@@ -51,6 +56,9 @@ export class SerialPort {
 
     this.reader = this.instance.readable.getReader();
     this.writer = this.instance.writable.getWriter();
+    this.rxBuffer = [];
+    this.rxLoopAbort = false;
+    this.startRxLoop();
 
     if (options.onDisconnect) {
       this.onDisconnect = options.onDisconnect;
@@ -59,9 +67,40 @@ export class SerialPort {
     navigator.serial.addEventListener('disconnect', this.disconnectHandler);
   }
 
+  private startRxLoop(): void {
+    const reader = this.reader;
+    if (!reader) return;
+    void (async () => {
+      try {
+        while (!this.rxLoopAbort) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            for (const b of value) this.rxBuffer.push(b);
+          }
+        }
+      } catch (err) {
+        if (this.rxLoopAbort) return;
+        if (isDisconnectError(err)) {
+          this.handleDisconnect();
+          return;
+        }
+        console.error('rx loop error:', err);
+      }
+    })();
+  }
+
+  /** Discard any buffered bytes. Returns the number of bytes discarded. */
+  drain(): number {
+    const n = this.rxBuffer.length;
+    this.rxBuffer.length = 0;
+    return n;
+  }
+
   private handleDisconnect(): void {
     if (!this.instance) return;
 
+    this.rxLoopAbort = true;
     this.releaseReader();
     this.releaseWriter();
 
@@ -80,7 +119,8 @@ export class SerialPort {
     try {
       this.reader.releaseLock();
     } catch {
-      // Lock already released
+      // Lock still held by an in-flight read; the rx loop will exit on its own
+      // when the stream signals done/error.
     }
     this.reader = null;
   }
@@ -117,36 +157,24 @@ export class SerialPort {
       throw new Error('Serial port not initialized');
     }
 
-    const result: number[] = [];
     const startTime = Date.now();
-
-    try {
-      while (result.length < minSize) {
-        const remainingTime = this.READ_TIMEOUT - (Date.now() - startTime);
-        if (remainingTime <= 0) return [];
-
-        const response = await raceWithTimeout(this.reader.read(), remainingTime);
-        if (!response || response.done || !response.value) break;
-
-        result.push(...Array.from(response.value));
-      }
-
-      if (delayAfterRead > 0) {
-        await new Promise((resolve) => setTimeout(resolve, delayAfterRead));
-      }
-
-      return result;
-    } catch (err) {
-      if (isDisconnectError(err)) {
-        this.handleDisconnect();
-        throw new Error('Device disconnected');
-      }
-      throw err;
+    while (this.rxBuffer.length < minSize) {
+      if (Date.now() - startTime >= this.READ_TIMEOUT) break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
     }
+
+    const result = this.rxBuffer.splice(0, this.rxBuffer.length);
+
+    if (delayAfterRead > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayAfterRead));
+    }
+
+    return result;
   }
 
   async close(): Promise<void> {
     try {
+      this.rxLoopAbort = true;
       if (this.reader) {
         await raceWithTimeout(
           this.reader.cancel().catch(() => {}),

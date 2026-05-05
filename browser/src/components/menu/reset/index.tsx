@@ -1,10 +1,10 @@
-import { useRef, useState, useEffect } from 'react';
-import { Button, Input, message, Modal, Popconfirm } from 'antd';
+import { useEffect, useRef, useState } from 'react';
+import { Button, Input, message, Modal } from 'antd';
 import { WrenchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { device } from '@/libs/device';
-import { CmdEvent, InfoPacket } from '@/libs/device/proto';
+import { InfoPacket } from '@/libs/device/proto';
 
 import { MenuTooltip } from '../menu-tooltip';
 
@@ -18,23 +18,17 @@ const toHex = (b: number) => b.toString(16).padStart(2, '0');
 const formatHex = (bytes: number[]) =>
   bytes.length === 0 ? '(no response)' : bytes.map(toHex).join(' ');
 
-const formatString = (bytes: number[]): string => {
-  if (bytes.length === 0) return '(no response)';
-  // CH9329 string response: HEAD(2) + ADDR + CMD + LEN + TYPE + STRING(LEN-1) + SUM
-  // Strip frame header and metadata, decode UTF-8 from the string body.
-  if (bytes.length < 7 || bytes[0] !== 0x57 || bytes[1] !== 0xab) {
-    return `[unparsed] ${formatHex(bytes)}`;
-  }
-  const len = bytes[4];
-  if (len < 1 || bytes.length < 5 + len + 1) {
-    return `[short frame] ${formatHex(bytes)}`;
-  }
-  const stringBytes = bytes.slice(6, 5 + len);
-  try {
-    return new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(stringBytes));
-  } catch {
-    return `[decode error] ${formatHex(stringBytes)}`;
-  }
+/**
+ * Decode the string body of a GET_USB_STRING response.
+ * Layout of the data field: [type, strLen, ...stringBytes]
+ */
+const formatUsbString = (data: number[]): string => {
+  if (data.length < 2) return '(empty)';
+  const strLen = data[1];
+  if (strLen === 0) return '(empty)';
+  if (data.length < 2 + strLen) return `[truncated len=${strLen}] ${formatHex(data)}`;
+  const stringBytes = data.slice(2, 2 + strLen);
+  return new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(stringBytes));
 };
 
 export const Reset = () => {
@@ -82,8 +76,9 @@ export const Reset = () => {
 
   const doGetParams = () =>
     runOp('GET_PARA_CFG (0x08)', async () => {
-      const bytes = await device.getParaCfg();
-      return `${bytes.length} bytes: ${formatHex(bytes)}`;
+      const frame = await device.getParaCfg();
+      if (!frame) return '(no valid response)';
+      return `${frame.LEN} bytes: ${formatHex(frame.DATA)}`;
     });
 
   const doGetUsbStrings = async () => {
@@ -93,8 +88,12 @@ export const Reset = () => {
     for (let i = 0; i < 3; i++) {
       append(`GET_USB_STRING type=${i} (${labels[i]})`, 'sending...');
       try {
-        const bytes = await device.getUsbString(i);
-        append(`GET_USB_STRING type=${i}`, formatString(bytes));
+        const frame = await device.getUsbString(i);
+        if (!frame) {
+          append(`GET_USB_STRING type=${i}`, '(no valid response)');
+        } else {
+          append(`GET_USB_STRING type=${i}`, formatUsbString(frame.DATA));
+        }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         append(`GET_USB_STRING type=${i}`, `error: ${msg}`);
@@ -109,12 +108,6 @@ export const Reset = () => {
       return 'sent';
     });
 
-  const doFactoryReset = () =>
-    runOp('SET_DEFAULT_CFG (0x0C) — destructive', async () => {
-      await device.sendCommand(CmdEvent.SET_DEFAULT_CFG);
-      return 'sent (chip will reset to factory defaults; reconnect device in app)';
-    });
-
   const doCustomSend = () => {
     const trimmed = customByte.trim().replace(/^0x/i, '');
     const byte = parseInt(trimmed, 16);
@@ -123,9 +116,10 @@ export const Reset = () => {
       return;
     }
     runOp(`CUSTOM (0x${toHex(byte)})`, async () => {
-      // Try with read in case command returns a response — fall back to silent send.
       const bytes = await device.sendAndRead(byte, [], 64);
-      return bytes.length === 0 ? 'sent (no response)' : `${bytes.length} bytes: ${formatHex(bytes)}`;
+      return bytes.length === 0
+        ? 'sent (no response)'
+        : `${bytes.length} bytes: ${formatHex(bytes)}`;
     });
   };
 
@@ -179,21 +173,6 @@ export const Reset = () => {
               <Button onClick={doSoftReset} disabled={busy}>
                 Soft reset (0x0F)
               </Button>
-              <Popconfirm
-                title={t('reset.factoryConfirmTitle', 'Factory reset?')}
-                description={t(
-                  'reset.factoryConfirmDesc',
-                  'Resets all CH9329 parameters (baud, USB descriptors) to factory defaults. The serial connection will likely drop and require reconnect in the app.'
-                )}
-                okText={t('reset.factoryConfirmOk', 'Yes, reset')}
-                cancelText={t('reset.cancel', 'Cancel')}
-                okButtonProps={{ danger: true }}
-                onConfirm={doFactoryReset}
-              >
-                <Button danger disabled={busy}>
-                  Factory reset (0x0C)
-                </Button>
-              </Popconfirm>
             </div>
             <div className="mt-2 flex items-center gap-2">
               <span className="text-sm text-neutral-600">Custom byte:</span>
@@ -234,8 +213,7 @@ export const Reset = () => {
                 log.map((line, i) => (
                   <div key={i} className="whitespace-pre-wrap break-all">
                     <span className="text-neutral-500">{line.ts}</span>{' '}
-                    <span className="text-amber-400">[{line.label}]</span>{' '}
-                    <span>{line.text}</span>
+                    <span className="text-amber-400">[{line.label}]</span> <span>{line.text}</span>
                   </div>
                 ))
               )}

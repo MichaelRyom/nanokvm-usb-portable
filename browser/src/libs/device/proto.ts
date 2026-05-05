@@ -121,6 +121,20 @@ export class CmdPacket {
   }
 }
 
+/**
+ * Scan a (possibly polluted) byte stream for the first valid frame whose CMD
+ * matches `expectedCmd`. Stale HID ack frames from prior keyboard/mouse writes
+ * commonly precede the real response, so we can't just trust the first header.
+ */
+export function findResponseFrame(bytes: number[], expectedCmd: number): CmdPacket | null {
+  for (let i = 0; i + 6 <= bytes.length; i++) {
+    if (bytes[i] !== 0x57 || bytes[i + 1] !== 0xab) continue;
+    const candidate = new CmdPacket(-1, -1, bytes.slice(i));
+    if (candidate.CMD === expectedCmd) return candidate;
+  }
+  return null;
+}
+
 export class InfoPacket {
   CHIP_VERSION: string = 'V0.0';
   IS_CONNECTED: boolean = false;
@@ -129,7 +143,7 @@ export class InfoPacket {
   SCROLL_LOCK: boolean = false;
 
   constructor(data: number[]) {
-    if (data[0] < 0x30) {
+    if (data.length < 3 || typeof data[0] !== 'number' || data[0] < 0x30) {
       throw new Error('version error');
     }
 
