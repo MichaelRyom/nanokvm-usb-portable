@@ -37,34 +37,64 @@ export class WsPort {
     this.onDisconnect = options.onDisconnect;
     this.rxBuffer = [];
 
+    // Wait for the server's handshake message before declaring success.
+    // The server sends {"status":"ready","device":"..."} when the CH9329 is
+    // found and open, or {"status":"error","message":"..."} / closes
+    // immediately when it is not.  We must not resolve until we see "ready".
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(WS_URL);
       ws.binaryType = 'arraybuffer';
 
+      // Give the server 3 s to find the device and send the handshake.
       const timeout = setTimeout(() => {
         ws.close();
-        reject(new Error('WsPort: connection timed out'));
-      }, this.CLEANUP_TIMEOUT);
+        reject(new Error('WsPort: handshake timed out'));
+      }, 3000);
 
-      ws.onopen = () => {
-        clearTimeout(timeout);
-        this.ws = ws;
-        resolve();
-      };
-
-      ws.onerror = (ev) => {
-        clearTimeout(timeout);
-        reject(new Error('WsPort: WebSocket error: ' + String(ev)));
-      };
+      let handshakeDone = false;
 
       ws.onmessage = (ev: MessageEvent) => {
-        if (ev.data instanceof ArrayBuffer) {
-          const bytes = new Uint8Array(ev.data);
-          for (const b of bytes) this.rxBuffer.push(b);
+        if (handshakeDone) {
+          // Normal data after handshake — push binary frames into the buffer.
+          if (ev.data instanceof ArrayBuffer) {
+            const bytes = new Uint8Array(ev.data);
+            for (const b of bytes) this.rxBuffer.push(b);
+          }
+          return;
+        }
+
+        // Expect the handshake text frame.
+        if (typeof ev.data === 'string') {
+          try {
+            const msg = JSON.parse(ev.data) as { status: string; message?: string };
+            if (msg.status === 'ready') {
+              handshakeDone = true;
+              clearTimeout(timeout);
+              this.ws = ws;
+              resolve();
+            } else {
+              clearTimeout(timeout);
+              ws.close();
+              reject(new Error('WsPort: ' + (msg.message ?? 'device not found')));
+            }
+          } catch {
+            clearTimeout(timeout);
+            ws.close();
+            reject(new Error('WsPort: unexpected handshake: ' + ev.data));
+          }
         }
       };
 
+      ws.onerror = () => {
+        clearTimeout(timeout);
+        reject(new Error('WsPort: WebSocket error'));
+      };
+
       ws.onclose = () => {
+        if (!handshakeDone) {
+          clearTimeout(timeout);
+          reject(new Error('WsPort: connection closed before handshake'));
+        }
         this.ws = null;
         if (this.onDisconnect) {
           this.onDisconnect();
@@ -152,43 +182,3 @@ export class WsPort {
   }
 }
 
-// -------------------------------------------------------------------------
-// Helper: probe whether /ws/hid is available (non-blocking, quick check).
-// -------------------------------------------------------------------------
-
-let _wsAvailable: boolean | null = null;
-
-/**
- * Returns true if ws://localhost:8080/ws/hid can be opened.
- * Result is cached after the first call.
- */
-export async function isWsBridgeAvailable(): Promise<boolean> {
-  if (_wsAvailable !== null) return _wsAvailable;
-
-  return new Promise((resolve) => {
-    const ws = new WebSocket(WS_URL);
-    ws.binaryType = 'arraybuffer';
-
-    const done = (result: boolean) => {
-      _wsAvailable = result;
-      try {
-        ws.close();
-      } catch {
-        // ignore
-      }
-      resolve(result);
-    };
-
-    // Give the connection 1 second to succeed or fail.
-    const timeout = setTimeout(() => done(false), 1000);
-
-    ws.onopen = () => {
-      clearTimeout(timeout);
-      done(true);
-    };
-    ws.onerror = () => {
-      clearTimeout(timeout);
-      done(false);
-    };
-  });
-}

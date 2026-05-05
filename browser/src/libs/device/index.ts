@@ -2,7 +2,7 @@ import { isDebug } from '@/libs/debug.ts';
 
 import { CmdEvent, CmdPacket, findResponseFrame, InfoPacket } from './proto.ts';
 import { SerialPort } from './serial-port.ts';
-import { WsPort, isWsBridgeAvailable } from './ws-port.ts';
+import { WsPort } from './ws-port.ts';
 
 // Diagnostic reads use readFrame() which exits as soon as a complete CH9329
 // frame is detected in the buffer, rather than waiting the full timeout.
@@ -60,9 +60,6 @@ export class Device {
    */
   static async tryConnectWsBridge(onDisconnect?: () => void): Promise<WsPort | null> {
     try {
-      const available = await isWsBridgeAvailable();
-      if (!available) return null;
-
       const port = new WsPort();
       await port.init({ onDisconnect });
       return port;

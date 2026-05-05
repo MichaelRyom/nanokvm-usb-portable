@@ -183,6 +183,13 @@ pub mod linux {
 
         eprintln!("[hid-bridge] Connected to {}", dev_path);
 
+        // Send a handshake so the browser knows the device is ready before
+        // it starts sending commands.  The client waits for this message.
+        let ready_msg = format!("{{\"status\":\"ready\",\"device\":\"{}\"}}", dev_path);
+        if socket.send(Message::Text(ready_msg.into())).await.is_err() {
+            return;
+        }
+
         let bridge = Arc::new(Mutex::new(bridge));
 
         // Spawn a background task that polls libch932x_uart_read every 5 ms and
