@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal } from 'antd';
+import { message, Modal } from 'antd';
 import { PlugZapIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +9,7 @@ import { MenuTooltip } from '../menu-tooltip';
 
 export const Reset = () => {
   const { t } = useTranslation();
+  const [messageApi, contextHolder] = message.useMessage();
   const [busy, setBusy] = useState(false);
 
   const handleClick = () => {
@@ -24,8 +25,22 @@ export const Reset = () => {
       okButtonProps: { danger: true },
       onOk: async () => {
         setBusy(true);
+        // Use console.warn so the trace shows at default DevTools log level.
+        // eslint-disable-next-line no-console
+        console.warn('[reset] sending RESET (0x0f)');
         try {
           await device.reset();
+          // eslint-disable-next-line no-console
+          console.warn('[reset] sent ok');
+          messageApi.success(t('reset.sent', 'Reset sent'), 2);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          // eslint-disable-next-line no-console
+          console.error('[reset] failed:', err);
+          messageApi.error(
+            t('reset.failed', { defaultValue: 'Reset failed: {{msg}}', msg }),
+            4
+          );
         } finally {
           setBusy(false);
         }
@@ -34,13 +49,16 @@ export const Reset = () => {
   };
 
   return (
-    <MenuTooltip title={t('menu.reset', 'Reset Device')}>
-      <div
-        className="flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded text-neutral-300 hover:bg-neutral-700/70 hover:text-white"
-        onClick={handleClick}
-      >
-        <PlugZapIcon size={18} />
-      </div>
-    </MenuTooltip>
+    <>
+      {contextHolder}
+      <MenuTooltip title={t('menu.reset', 'Reset Device')}>
+        <div
+          className="flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded text-neutral-300 hover:bg-neutral-700/70 hover:text-white"
+          onClick={handleClick}
+        >
+          <PlugZapIcon size={18} />
+        </div>
+      </MenuTooltip>
+    </>
   );
 };
