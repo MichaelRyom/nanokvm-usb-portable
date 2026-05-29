@@ -288,9 +288,40 @@ async fn main() {
         }
     }
 
-    // Kill the browser process to release V4L2/USB devices
+    // Shut the browser down so it releases V4L2/USB and serial.
+    // Prefer SIGTERM with a short timeout so Chromium can close its X11
+    // and GPU connections cleanly — SIGKILL leaks both, eventually
+    // exhausting the X server's per-session client limit.
     if let Some(mut child) = browser_child {
-        let _ = child.kill();
-        let _ = child.wait();
+        graceful_shutdown(&mut child);
     }
+}
+
+/// Ask `child` to exit gracefully (SIGTERM on Unix, kill on Windows since
+/// Windows has no equivalent), wait up to ~3 seconds, then force-kill if
+/// it is still alive.
+fn graceful_shutdown(child: &mut Child) {
+    #[cfg(unix)]
+    unsafe {
+        // SIGTERM = 15 — Chromium installs a handler and shuts down its
+        // renderer/GPU/X11 subsystems properly.
+        libc::kill(child.id() as i32, libc::SIGTERM);
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = child.kill();
+    }
+
+    // Poll for graceful exit up to 3 s.
+    for _ in 0..30 {
+        match child.try_wait() {
+            Ok(Some(_)) => return,
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(100)),
+            Err(_) => return,
+        }
+    }
+
+    // Still alive — fall back to a hard kill.
+    let _ = child.kill();
+    let _ = child.wait();
 }
