@@ -200,6 +200,13 @@ export const Menu = () => {
   }
 
   return (
+    // Full-viewport wrapper with no transform of its own. The draggable menu is
+    // positioned `absolute` inside it, so react-draggable's `transform` never
+    // sits on a `position: fixed` element. A fixed+transform element gets its
+    // own composited layer that Chromium (notably on Windows) fails to paint in
+    // the top layer when entering fullscreen — which made the menu vanish.
+    // pointer-events-none keeps this overlay from blocking the KVM canvas.
+    <div className="pointer-events-none fixed inset-0 z-[1000]">
     <Draggable
       nodeRef={nodeRef}
       bounds={menuBounds}
@@ -220,7 +227,7 @@ export const Menu = () => {
     >
       <div
         ref={nodeRef}
-        className="fixed left-[10px] top-[10px] z-[1000] transition-opacity duration-300"
+        className="pointer-events-auto absolute left-[10px] top-[10px] transition-opacity duration-300"
       >
         {/* Menubar */}
         <div className="sticky top-[10px] flex w-full justify-start">
@@ -277,5 +284,6 @@ export const Menu = () => {
         </div>
       </div>
     </Draggable>
+    </div>
   );
 };

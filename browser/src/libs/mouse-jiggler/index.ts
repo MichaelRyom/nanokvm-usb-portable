@@ -5,7 +5,7 @@ const MOUSE_JIGGLER_INTERVAL = 15_000;
 
 class MouseJiggler {
   private lastMoveTime: number;
-  private timer: number | null;
+  private timer: ReturnType<typeof setInterval> | null;
   private mode: 'enable' | 'disable';
   private mouseReport: MouseReportRelative;
 
