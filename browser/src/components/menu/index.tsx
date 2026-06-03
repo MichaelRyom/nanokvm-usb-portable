@@ -227,7 +227,11 @@ export const Menu = () => {
     >
       <div
         ref={nodeRef}
-        className="pointer-events-auto absolute left-[10px] top-[10px] transition-opacity duration-300"
+        // will-change/backface-visibility keep react-draggable's transform layer
+        // permanently rasterized. Without it, Chromium on Windows discards the
+        // static overlay layer over the continuously-repainting fullscreen video,
+        // so the menu turns invisible until a click forces a repaint.
+        className="pointer-events-auto absolute left-[10px] top-[10px] will-change-transform [backface-visibility:hidden]"
       >
         {/* Menubar */}
         <div className="sticky top-[10px] flex w-full justify-start">
