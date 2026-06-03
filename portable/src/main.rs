@@ -76,13 +76,10 @@ fn find_chromium_browsers() -> Vec<String> {
 
     let mut candidates = Vec::new();
 
-    // (env_var, relative_path) pairs for common browser install locations
+    // (env_var, relative_path) pairs for common browser install locations.
+    // Ordered by preference: Chrome first, Chromium next, Edge last — Edge's
+    // WebSerial/video performance lags Chrome's on Windows.
     let search_paths: &[(&str, &str)] = &[
-        // Edge (per-system installs)
-        ("PROGRAMFILES(X86)", r"Microsoft\Edge\Application\msedge.exe"),
-        ("PROGRAMFILES", r"Microsoft\Edge\Application\msedge.exe"),
-        // Edge (per-user install)
-        ("LOCALAPPDATA", r"Microsoft\Edge\Application\msedge.exe"),
         // Chrome (per-system installs)
         ("PROGRAMFILES", r"Google\Chrome\Application\chrome.exe"),
         ("PROGRAMFILES(X86)", r"Google\Chrome\Application\chrome.exe"),
@@ -90,6 +87,11 @@ fn find_chromium_browsers() -> Vec<String> {
         ("LOCALAPPDATA", r"Google\Chrome\Application\chrome.exe"),
         // Chromium (per-user install)
         ("LOCALAPPDATA", r"Chromium\Application\chrome.exe"),
+        // Edge (per-system installs)
+        ("PROGRAMFILES(X86)", r"Microsoft\Edge\Application\msedge.exe"),
+        ("PROGRAMFILES", r"Microsoft\Edge\Application\msedge.exe"),
+        // Edge (per-user install)
+        ("LOCALAPPDATA", r"Microsoft\Edge\Application\msedge.exe"),
     ];
 
     for (env_var, rel_path) in search_paths {
@@ -101,8 +103,9 @@ fn find_chromium_browsers() -> Vec<String> {
         }
     }
 
-    // Also try bare names in case the user has added them to PATH
-    for name in &["msedge", "chrome", "chromium"] {
+    // Also try bare names in case the user has added them to PATH (same
+    // preference order: Chrome, Chromium, then Edge).
+    for name in &["chrome", "chromium", "msedge"] {
         candidates.push(name.to_string());
     }
 
