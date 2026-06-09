@@ -14,6 +14,7 @@ import { CrispRenderingSetting } from './crisp-rendering.tsx';
 import { MenuCustomization } from './menu-customization.tsx';
 import { PasteSpeedSetting } from './paste-speed.tsx';
 import { TooltipsSetting } from './tooltips.tsx';
+import { UsageStats } from './usage-stats.tsx';
 
 const SUB_COMPONENTS: Record<SettingsSubItemId, React.FC> = {
   'settings.language': Language,
@@ -39,6 +40,8 @@ export const Settings = () => {
         const Component = SUB_COMPONENTS[itemId];
         return Component ? <Component key={itemId} /> : null;
       })}
+
+      <UsageStats />
 
       <div
         className="flex h-[32px] cursor-pointer items-center space-x-2 rounded px-3 text-neutral-300 hover:bg-neutral-700/50"

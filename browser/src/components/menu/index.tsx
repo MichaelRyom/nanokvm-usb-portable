@@ -7,6 +7,7 @@ import Draggable from 'react-draggable';
 
 import { menuConfigAtom, serialStateAtom } from '@/jotai/device.ts';
 import { type MenuItemId, type SubMenuItemId, SERIAL_REQUIRED_ITEMS, isSubMenuItem, getSubMenuItemMeta } from '@/libs/menu-config';
+import * as analytics from '@/libs/analytics';
 import * as storage from '@/libs/storage';
 
 import { Audio } from './audio';
@@ -131,16 +132,32 @@ export const Menu = () => {
     return true;
   });
 
-  // Render a menu item by ID (either main menu or promoted submenu item)
+  // Record a feature click. The menubar uses a single delegated handler
+  // (below) and attributes the click to the nearest [data-track] wrapper,
+  // so we don't have to instrument every individual menu component.
+  const handleMenubarClick = (e: React.MouseEvent) => {
+    const el = (e.target as HTMLElement | null)?.closest?.('[data-track]');
+    const id = el?.getAttribute('data-track');
+    if (id) analytics.track(id);
+  };
+
+  // Render a menu item by ID (either main menu or promoted submenu item).
+  // Each item is wrapped in a flex passthrough carrying its `data-track` id so
+  // the delegated handler above can count usage per feature.
   const renderMenuItem = (itemId: MenuItemId | SubMenuItemId) => {
-    // Check if it's a promoted submenu item
+    let node: React.ReactNode;
     if (isSubMenuItem(itemId)) {
-      return <PromotedSubMenuItem key={itemId} itemId={itemId} />;
+      node = <PromotedSubMenuItem itemId={itemId} />;
+    } else {
+      const Component = MENU_COMPONENTS[itemId as MenuItemId];
+      if (!Component) return null;
+      node = <Component />;
     }
-    // Regular menu item
-    const Component = MENU_COMPONENTS[itemId as MenuItemId];
-    if (!Component) return null;
-    return <Component key={itemId} />;
+    return (
+      <span key={itemId} data-track={itemId} className="flex">
+        {node}
+      </span>
+    );
   };
 
   function toggleMenu() {
@@ -236,6 +253,7 @@ export const Menu = () => {
         {/* Menubar */}
         <div className="sticky top-[10px] flex w-full justify-start">
           <div
+            onClickCapture={handleMenubarClick}
             className={clsx(
               'items-center justify-between rounded bg-neutral-800/70 px-2',
               isMenuOpen ? 'flex' : 'hidden',
