@@ -1,35 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Divider, Popover } from 'antd';
+import { useAtom } from 'jotai';
 import { CommandIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ScrollArea } from '@/components/ui/scroll-area';
-import * as storage from '@/libs/storage';
+import { shortcutsAtom } from '@/jotai/shortcuts.ts';
+import type { Shortcut as ShortcutInterface } from '@/libs/shortcuts';
 
 import { Recorder } from './recorder.tsx';
 import { Shortcut } from './shortcut.tsx';
-import type { Shortcut as ShortcutInterface } from './types.ts';
-
-const defaultShortcuts: ShortcutInterface[] = [
-  {
-    keys: [
-      { code: 'MetaLeft', label: 'Win' },
-      { code: 'Tab', label: 'Tab' }
-    ]
-  },
-  {
-    keys: [
-      { code: 'ControlLeft', label: 'Ctrl' },
-      { code: 'AltLeft', label: 'Alt' },
-      { code: 'Delete', label: 'Del' }
-    ]
-  }
-];
-
-// Local app shortcuts (not sent to target — for reference only)
-const appShortcuts: { keys: string; description: string }[] = [
-  { keys: 'Ctrl + Shift + Insert', description: 'Paste clipboard to target' }
-];
 
 interface ShortcutsContentProps {
   onAction?: () => void;
@@ -37,60 +17,34 @@ interface ShortcutsContentProps {
 
 // Content component for direct use in promoted items
 export const ShortcutsContent = ({ onAction }: ShortcutsContentProps = {}) => {
-  const [customShortcuts, setCustomShortcuts] = useState<ShortcutInterface[]>([]);
+  const [shortcuts, setShortcuts] = useAtom(shortcutsAtom);
   const [, setIsRecording] = useState(false);
 
-  useEffect(() => {
-    const shortcuts = storage.getShortcuts();
-    if (!shortcuts) return;
-    setCustomShortcuts(JSON.parse(shortcuts));
-  }, []);
-
   function addShortcut(shortcut: ShortcutInterface): void {
-    const shortcuts = [...customShortcuts, shortcut];
-    setCustomShortcuts(shortcuts);
-    storage.setShortcuts(JSON.stringify(shortcuts));
+    setShortcuts([...shortcuts, shortcut]);
   }
 
-  function delShortcut(index: number): void {
-    const shortcuts = customShortcuts.filter((_, i) => i !== index);
-    setCustomShortcuts(shortcuts);
-    storage.setShortcuts(JSON.stringify(shortcuts));
+  function delShortcut(id: string): void {
+    setShortcuts(shortcuts.filter((s) => s.id !== id));
+  }
+
+  function updateShortcut(updated: ShortcutInterface): void {
+    setShortcuts(shortcuts.map((s) => (s.id === updated.id ? updated : s)));
   }
 
   return (
     <ScrollArea className="max-w-[400px] [&>[data-radix-scroll-area-viewport]]:max-h-[350px]">
-      {customShortcuts.length > 0 && (
-        <>
-          {customShortcuts.map((shortcut, index) => (
-            <Shortcut key={index} shortcut={shortcut} onAction={onAction} />
-          ))}
-          <Divider style={{ margin: '5px 0 5px 0' }} />
-        </>
-      )}
-      {defaultShortcuts.map((shortcut, index) => (
-        <Shortcut key={index} shortcut={shortcut} onAction={onAction} />
+      {shortcuts.map((shortcut) => (
+        <Shortcut key={shortcut.id} shortcut={shortcut} onAction={onAction} />
       ))}
       <Divider style={{ margin: '5px 0 5px 0' }} />
       <Recorder
-        shortcuts={customShortcuts}
+        shortcuts={shortcuts}
         addShortcut={addShortcut}
         delShortcut={delShortcut}
+        updateShortcut={updateShortcut}
         setIsRecording={setIsRecording}
       />
-      {appShortcuts.length > 0 && (
-        <>
-          <Divider style={{ margin: '8px 0 4px 0' }}>
-            <span className="text-[10px] text-neutral-500">App Shortcuts</span>
-          </Divider>
-          {appShortcuts.map((s) => (
-            <div key={s.keys} className="flex items-center justify-between px-2 py-1">
-              <span className="text-xs text-neutral-400">{s.description}</span>
-              <kbd className="ml-3 whitespace-nowrap rounded bg-neutral-700 px-1.5 py-0.5 text-[10px] text-neutral-300">{s.keys}</kbd>
-            </div>
-          ))}
-        </>
-      )}
     </ScrollArea>
   );
 };

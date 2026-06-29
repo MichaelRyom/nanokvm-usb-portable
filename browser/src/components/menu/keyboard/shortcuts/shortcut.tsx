@@ -1,10 +1,7 @@
 import { useState } from 'react';
 
 import { Kbd, KbdGroup } from '@/components/ui/kbd.tsx';
-import { device } from '@/libs/device';
-import { KeyboardReport } from '@/libs/keyboard/keyboard.ts';
-
-import type { Shortcut as ShortcutInterface } from './types.ts';
+import { sendShortcut, type Shortcut as ShortcutInterface } from '@/libs/shortcuts';
 
 type ShortcutProps = {
   shortcut: ShortcutInterface;
@@ -19,25 +16,13 @@ export const Shortcut = ({ shortcut, onAction }: ShortcutProps) => {
     setIsLoading(true);
 
     try {
-      await sendShortcut();
+      await sendShortcut(shortcut);
       onAction?.();
     } catch (err) {
       console.error(err);
     } finally {
       setIsLoading(false);
     }
-  }
-
-  async function sendShortcut(): Promise<void> {
-    const keyboard = new KeyboardReport();
-
-    for (const key of shortcut.keys) {
-      const report = keyboard.keyDown(key.code);
-      await device.sendKeyboardData(report);
-    }
-
-    const report = keyboard.reset();
-    await device.sendKeyboardData(report);
   }
 
   return (

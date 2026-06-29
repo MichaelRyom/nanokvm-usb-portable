@@ -154,6 +154,18 @@ export function setShortcuts(shortcuts: string): void {
   localStorage.setItem(KEYBOARD_SHORTCUT_KEY, shortcuts);
 }
 
+// One-time marker so the built-in shortcuts are seeded only on first run;
+// once set, shortcuts the user deletes stay deleted.
+const SHORTCUTS_SEEDED_KEY = 'nanokvm-usb-shortcuts-seeded';
+
+export function getShortcutsSeeded(): boolean {
+  return localStorage.getItem(SHORTCUTS_SEEDED_KEY) === 'true';
+}
+
+export function setShortcutsSeeded(seeded: boolean): void {
+  localStorage.setItem(SHORTCUTS_SEEDED_KEY, seeded ? 'true' : 'false');
+}
+
 export function getMouseJigglerMode(): 'enable' | 'disable' {
   const jiggler = localStorage.getItem(MOUSE_JIGGLER_MODE_KEY);
   return jiggler && jiggler === 'enable' ? 'enable' : 'disable';

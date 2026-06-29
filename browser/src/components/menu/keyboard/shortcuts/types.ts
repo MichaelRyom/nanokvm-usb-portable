@@ -1,8 +1,2 @@
-export interface KeyInfo {
-  code: string;
-  label: string;
-}
-
-export interface Shortcut {
-  keys: KeyInfo[];
-}
+// Re-exported from the shared shortcuts lib so existing imports keep working.
+export type { KeyInfo, Shortcut, PromoteTarget } from '@/libs/shortcuts';

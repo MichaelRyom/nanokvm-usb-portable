@@ -6,9 +6,13 @@ import { ChevronRightIcon, GripVerticalIcon, RotateCcwIcon, XIcon } from 'lucide
 import Draggable from 'react-draggable';
 
 import { menuConfigAtom, serialStateAtom } from '@/jotai/device.ts';
+import { shortcutsAtom } from '@/jotai/shortcuts.ts';
 import { type MenuItemId, type SubMenuItemId, SERIAL_REQUIRED_ITEMS, isSubMenuItem, getSubMenuItemMeta } from '@/libs/menu-config';
 import * as analytics from '@/libs/analytics';
+import { comboLabel } from '@/libs/shortcuts';
 import * as storage from '@/libs/storage';
+
+import { PromotedShortcutButton, PromotedShortcutsSubmenu } from './keyboard/shortcuts/promoted';
 
 import { Audio } from './audio';
 import { Fullscreen } from './fullscreen';
@@ -39,6 +43,7 @@ const MENU_COMPONENTS: Record<MenuItemId, React.FC> = {
 export const Menu = () => {
   const serialState = useAtomValue(serialStateAtom);
   const menuConfig = useAtomValue(menuConfigAtom);
+  const shortcuts = useAtomValue(shortcutsAtom);
 
   const [isMenuOpen, setIsMenuOpen] = useState(true);
   const [isVertical, setIsVertical] = useState(storage.getMenuOrientation() === 'vertical');
@@ -113,7 +118,7 @@ export const Menu = () => {
 
   useEffect(() => {
     handleResize();
-  }, [isMenuOpen, serialState, isVertical, menuConfig, handleResize]);
+  }, [isMenuOpen, serialState, isVertical, menuConfig, shortcuts, handleResize]);
 
   // Filter visible items based on serial connection state
   const visibleItems = menuConfig.visibleItems.filter((itemId) => {
@@ -131,6 +136,12 @@ export const Menu = () => {
     }
     return true;
   });
+
+  // Promoted shortcuts become buttons in the menu bar. Sending a shortcut needs
+  // a serial connection, so only show them when connected.
+  const promotedShortcuts = serialState === 'connected' ? shortcuts.filter((s) => s.promoted) : [];
+  const promotedMenuShortcuts = promotedShortcuts.filter((s) => (s.promoteTarget ?? 'menu') === 'menu');
+  const promotedSubmenuShortcuts = promotedShortcuts.filter((s) => s.promoteTarget === 'submenu');
 
   // Record a feature click. The menubar uses a single delegated handler
   // (below) and attributes the click to the nearest [data-track] wrapper,
@@ -268,6 +279,18 @@ export const Menu = () => {
             <Divider type={isVertical ? 'horizontal' : 'vertical'} className={isVertical ? 'my-0 w-full' : ''} />
 
             {visibleItems.map((itemId) => renderMenuItem(itemId))}
+
+            {promotedMenuShortcuts.map((shortcut) => (
+              <span key={shortcut.id} data-track={`shortcut:${comboLabel(shortcut)}`} className="flex">
+                <PromotedShortcutButton shortcut={shortcut} isVertical={isVertical} />
+              </span>
+            ))}
+            {promotedSubmenuShortcuts.length > 0 && (
+              <span data-track="shortcut:submenu" className="flex">
+                <PromotedShortcutsSubmenu shortcuts={promotedSubmenuShortcuts} />
+              </span>
+            )}
+
             <div
               className="flex h-[28px] w-[28px] cursor-pointer items-center justify-center rounded text-neutral-400 hover:bg-neutral-700/70 hover:text-white"
               onClick={toggleOrientation}

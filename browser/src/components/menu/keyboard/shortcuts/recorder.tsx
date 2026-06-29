@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Divider, Input, InputRef, Modal } from 'antd';
+import { Button, Divider, Input, InputRef, Modal, Segmented } from 'antd';
 import { useSetAtom } from 'jotai';
 import { KeyboardIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,7 @@ import { Kbd, KbdGroup } from '@/components/ui/kbd.tsx';
 import { ScrollArea } from '@/components/ui/scroll-area.tsx';
 import { isKeyboardEnableAtom } from '@/jotai/keyboard.ts';
 import { isModifier } from '@/libs/keyboard/keymap.ts';
-
-import { KeyInfo, Shortcut } from './types.ts';
+import { createShortcut, type KeyInfo, type PromoteTarget, type Shortcut } from '@/libs/shortcuts';
 
 const MAX_KEYS = 6;
 
@@ -49,14 +48,24 @@ const PunctuationMap: Record<string, string> = {
 interface RecorderProps {
   shortcuts: Shortcut[];
   addShortcut: (shortcut: Shortcut) => void;
-  delShortcut: (index: number) => void;
+  delShortcut: (id: string) => void;
+  updateShortcut: (shortcut: Shortcut) => void;
   setIsRecording: (isRecording: boolean) => void;
+}
+
+// Promotion state for a single shortcut, as a Segmented value.
+type PromoteValue = 'off' | PromoteTarget;
+
+function promoteValue(s: Shortcut): PromoteValue {
+  if (!s.promoted) return 'off';
+  return s.promoteTarget === 'submenu' ? 'submenu' : 'menu';
 }
 
 export const Recorder = ({
   shortcuts,
   addShortcut,
   delShortcut,
+  updateShortcut,
   setIsRecording
 }: RecorderProps) => {
   const { t } = useTranslation();
@@ -156,10 +165,18 @@ export const Recorder = ({
 
   function saveShortcut() {
     if (recordedKeysRef.current.length > 0) {
-      addShortcut({ keys: recordedKeysRef.current });
+      addShortcut(createShortcut(recordedKeysRef.current));
     }
 
     clearShortcut();
+  }
+
+  function setPromotion(shortcut: Shortcut, value: PromoteValue) {
+    if (value === 'off') {
+      updateShortcut({ ...shortcut, promoted: false });
+    } else {
+      updateShortcut({ ...shortcut, promoted: true, promoteTarget: value });
+    }
   }
 
   function clearShortcut() {
@@ -232,9 +249,9 @@ export const Recorder = ({
             <Divider />
 
             <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-[300px]">
-              {shortcuts.map((shortcut, index) => (
+              {shortcuts.map((shortcut) => (
                 <div
-                  key={index}
+                  key={shortcut.id}
                   className="flex items-center justify-between rounded p-2 hover:bg-neutral-700/50"
                 >
                   <div className="flex items-center space-x-1">
@@ -245,11 +262,25 @@ export const Recorder = ({
                     ))}
                   </div>
 
-                  <div
-                    className="flex size-[20px] cursor-pointer items-center justify-center rounded-sm text-neutral-500 hover:text-red-500"
-                    onClick={() => delShortcut(index)}
-                  >
-                    <Trash2Icon size={16} />
+                  <div className="flex items-center space-x-2">
+                    {/* Promote to its own button: off / menu bar / submenu */}
+                    <Segmented<PromoteValue>
+                      size="small"
+                      value={promoteValue(shortcut)}
+                      onChange={(value) => setPromotion(shortcut, value)}
+                      options={[
+                        { label: t('keyboard.shortcut.promote.off', 'Off'), value: 'off' },
+                        { label: t('keyboard.shortcut.promote.menu', 'Bar'), value: 'menu' },
+                        { label: t('keyboard.shortcut.promote.submenu', 'Submenu'), value: 'submenu' }
+                      ]}
+                    />
+
+                    <div
+                      className="flex size-[20px] cursor-pointer items-center justify-center rounded-sm text-neutral-500 hover:text-red-500"
+                      onClick={() => delShortcut(shortcut.id)}
+                    >
+                      <Trash2Icon size={16} />
+                    </div>
                   </div>
                 </div>
               ))}
