@@ -212,8 +212,11 @@ fn check_linux_serial_setup() {
     }
 }
 
+/// Version string, baked in at compile time from Cargo.toml.
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 fn print_help() {
-    println!("NanoKVM-USB-Portable");
+    println!("NanoKVM-USB-Portable v{}", VERSION);
     println!();
     println!("Usage: nanokvm-usb-portable [OPTIONS]");
     println!();
@@ -222,6 +225,7 @@ fn print_help() {
     println!("  --browser      Open as a normal browser tab (enables extensions)");
     println!("                 Default is app mode (clean window, no extensions)");
     println!("  --debug        Enable verbose debug logging in the browser console");
+    println!("  --version      Print the version and exit");
     println!("  --help         Show this help message");
 }
 
@@ -231,6 +235,11 @@ async fn main() {
 
     if args.iter().any(|a| a == "--help" || a == "-h") {
         print_help();
+        return;
+    }
+
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("nanokvm-usb-portable v{}", VERSION);
         return;
     }
 
@@ -252,7 +261,7 @@ async fn main() {
         "http://localhost:8080"
     };
 
-    println!("NanoKVM-USB-Portable running at {}", url);
+    println!("NanoKVM-USB-Portable v{} running at {}", VERSION, url);
     println!("Press Ctrl+C to stop");
 
     let mut browser_child: Option<Child> = None;

@@ -58,6 +58,10 @@ export const Settings = () => {
         <DownloadIcon size={16} />
         <span>{t('settings.download')}</span>
       </div>
+
+      <div className="px-3 pb-1 pt-2 text-right text-[10px] text-neutral-500">
+        v{__APP_VERSION__}
+      </div>
     </div>
   );
 
