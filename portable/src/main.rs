@@ -5,6 +5,7 @@ use axum::{
     Router,
 };
 use rust_embed::Embed;
+use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::process::{Child, Command};
 
@@ -167,38 +168,60 @@ fn find_chromium_browsers() -> Vec<String> {
 /// Linux-only: check for common serial port issues and exit with guidance if found.
 #[cfg(target_os = "linux")]
 fn check_linux_serial_setup() {
-    let mut issues = Vec::new();
+    let mut issues: Vec<(String, String)> = Vec::new();
 
-    // Check if user is in the dialout group (runtime groups first, then /etc/group fallback)
-    let in_dialout_runtime = Command::new("id")
+    // Which group owns serial devices differs per distro: Debian/Ubuntu use
+    // 'dialout', Arch/Fedora/openSUSE use 'uucp'. Accept whichever the system
+    // actually defines, and only complain if the user is in none of them.
+    let etc_group = std::fs::read_to_string("/etc/group").unwrap_or_default();
+    let serial_groups: Vec<&str> = ["dialout", "uucp"]
+        .iter()
+        .copied()
+        .filter(|g| {
+            etc_group
+                .lines()
+                .any(|line| line.starts_with(&format!("{}:", g)))
+        })
+        .collect();
+
+    // Runtime groups first, then /etc/group fallback in case the session
+    // predates a usermod.
+    let runtime_groups = Command::new("id")
         .arg("-nG")
         .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).contains("dialout"))
-        .unwrap_or(false);
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    let in_serial_runtime = serial_groups
+        .iter()
+        .any(|g| runtime_groups.split_whitespace().any(|r| r == *g));
 
-    let in_dialout_configured = if !in_dialout_runtime {
-        // Fallback: check /etc/group directly in case session hasn't picked up the change
-        let username = std::env::var("USER").unwrap_or_default();
-        std::fs::read_to_string("/etc/group")
-            .unwrap_or_default()
-            .lines()
-            .any(|line| {
-                line.starts_with("dialout:")
+    let username = std::env::var("USER").unwrap_or_default();
+    let in_serial_configured = !in_serial_runtime
+        && serial_groups.iter().any(|g| {
+            etc_group.lines().any(|line| {
+                line.starts_with(&format!("{}:", g))
                     && line.split(':').nth(3).map_or(false, |members| {
                         members.split(',').any(|m| m == username)
                     })
             })
-    } else {
-        false
-    };
+        });
 
-    if !in_dialout_runtime && !in_dialout_configured {
+    if !in_serial_runtime && !in_serial_configured {
+        // Prefer 'uucp' when that is the only group this system defines.
+        let group = serial_groups.first().copied().unwrap_or("dialout");
+        let group = if serial_groups.len() == 1 { serial_groups[0] } else { group };
         issues.push((
-            "Your user is not in the 'dialout' group (required for serial port access).",
-            "  Fix: sudo usermod -a -G dialout $USER\n  Then log out and back in.",
+            format!(
+                "Your user is not in the '{}' group (required for serial port access).",
+                group
+            ),
+            format!(
+                "  Fix: sudo usermod -a -G {} $USER\n  Then log out and back in.",
+                group
+            ),
         ));
-    } else if !in_dialout_runtime && in_dialout_configured {
-        eprintln!("Note: You are in the 'dialout' group but your session may not reflect it yet.");
+    } else if !in_serial_runtime && in_serial_configured {
+        eprintln!("Note: You are in the serial group but your session may not reflect it yet.");
         eprintln!("      If serial port access fails, try logging out and back in.\n");
     }
 
@@ -211,16 +234,17 @@ fn check_linux_serial_setup() {
 
     if brltty_active {
         issues.push((
-            "brltty is running and will grab the NanoKVM's CH340 serial chip.",
+            "brltty is running and will grab the NanoKVM's CH340 serial chip.".to_string(),
             r#"  Fix (option A - disable brltty, recommended):
     sudo systemctl stop brltty-udev.service
     sudo systemctl mask brltty-udev.service
     sudo systemctl mask brltty.path
 
   Fix (option B - remove brltty entirely):
-    sudo apt remove brltty
+    Remove the brltty package with your distro's package manager.
 
-  Then unplug and replug the NanoKVM."#,
+  Then unplug and replug the NanoKVM."#
+                .to_string(),
         ));
     }
 
@@ -234,6 +258,22 @@ fn check_linux_serial_setup() {
             eprintln!();
         }
         eprintln!("Fix the above and re-run. Exiting.");
+
+        // Launched from a desktop menu there is no terminal to read stderr
+        // from, so the app would just appear to never start. Mirror the first
+        // issue into a desktop notification.
+        if !std::io::stderr().is_terminal() {
+            let (problem, fix) = &issues[0];
+            let _ = Command::new("notify-send")
+                .args([
+                    "--urgency=critical",
+                    "--app-name=NanoKVM-USB",
+                    "NanoKVM-USB cannot start",
+                    &format!("{}\n{}", problem, fix.trim_start()),
+                ])
+                .status();
+        }
+
         std::process::exit(1);
     }
 }
