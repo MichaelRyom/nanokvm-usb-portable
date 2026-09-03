@@ -45,6 +45,32 @@ async fn serve_asset(req: Request<Body>) -> Response<Body> {
     }
 }
 
+/// Is whatever holds `addr` another instance of us? Probes /api/health, which
+/// only this binary serves, so an unrelated dev server squatting on 8080 is not
+/// mistaken for a second instance — and we never point a browser at it.
+async fn health_check(addr: SocketAddr) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let probe = async {
+        let mut stream = tokio::net::TcpStream::connect(addr).await.ok()?;
+        let request = format!(
+            "GET /api/health HTTP/1.0\r\nHost: {}\r\nConnection: close\r\n\r\n",
+            addr
+        );
+        stream.write_all(request.as_bytes()).await.ok()?;
+        let mut response = String::new();
+        stream.read_to_string(&mut response).await.ok()?;
+        let (head, body) = response.split_once("\r\n\r\n")?;
+        Some(head.split_whitespace().nth(1) == Some("200") && body.trim() == "ok")
+    };
+
+    // A socket that accepts but never answers must not hang the launch.
+    matches!(
+        tokio::time::timeout(std::time::Duration::from_secs(2), probe).await,
+        Ok(Some(true))
+    )
+}
+
 /// Try to launch a Chromium-based browser for WebSerial support.
 /// Returns the child process handle so it can be killed on shutdown.
 fn open_chromium(url: &str, app_mode: bool) -> Option<Child> {
@@ -261,6 +287,38 @@ async fn main() {
         "http://localhost:8080"
     };
 
+    // Bind before announcing anything or launching a browser. A second launch
+    // (clicking the desktop icon while an instance is already up) used to print
+    // a bogus "running at" line, open a browser window against the *other*
+    // instance, and only then panic on the bind — which aborted the process and
+    // left a core dump plus an orphaned browser behind.
+    let listener = match tokio::net::TcpListener::bind(addr).await {
+        Ok(listener) => listener,
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+            if !health_check(addr).await {
+                eprintln!("Error: {} is in use by another program.", addr);
+                eprintln!("       Stop it and try again.");
+                std::process::exit(1);
+            }
+            // Already running. Clicking the icon again means "show me the UI",
+            // not "start a second server": open a window against the live
+            // instance and leave that instance running.
+            println!(
+                "NanoKVM-USB-Portable v{} is already running at {}",
+                VERSION, url
+            );
+            if !no_browser && open_chromium(url, !tab_mode).is_none() {
+                eprintln!("Warning: Could not find Chrome/Edge/Chromium.");
+                eprintln!("Please open {} in Chrome or Edge manually.", url);
+            }
+            return;
+        }
+        Err(e) => {
+            eprintln!("Error: could not listen on {}: {}", addr, e);
+            std::process::exit(1);
+        }
+    };
+
     println!("NanoKVM-USB-Portable v{} running at {}", VERSION, url);
     println!("Press Ctrl+C to stop");
 
@@ -281,8 +339,6 @@ async fn main() {
             }
         }
     }
-
-    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
 
     // Run server until Ctrl+C, then kill the browser process to release
     // the V4L2 device cleanly for the next run.
