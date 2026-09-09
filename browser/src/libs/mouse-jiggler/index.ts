@@ -39,7 +39,7 @@ class MouseJiggler {
   timeoutCallback(): void {
     if (Date.now() - this.lastMoveTime > MOUSE_JIGGLER_INTERVAL) {
       this.lastMoveTime = Date.now() - 1_000;
-      this.sendJiggle();
+      void this.sendJiggle();
     }
   }
 
@@ -47,8 +47,15 @@ class MouseJiggler {
     const report1 = this.mouseReport.buildReport(10, 10, 0);
     const report2 = this.mouseReport.buildReport(-10, -10, 0);
 
-    await device.sendKeyboardData([0x01, ...report1]);
-    await device.sendKeyboardData([0x01, ...report2]);
+    // 0x01 prefix = relative mouse report (SEND_MS_REL_DATA). Must go through
+    // sendMouseData — sending it as keyboard data makes the CH9329 drop the
+    // frame (wrong payload length), so no jiggle ever reaches the target.
+    try {
+      await device.sendMouseData([0x01, ...report1]);
+      await device.sendMouseData([0x01, ...report2]);
+    } catch {
+      // Serial not connected / disconnected — skip this jiggle quietly
+    }
   }
 }
 
