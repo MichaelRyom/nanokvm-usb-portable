@@ -13,6 +13,7 @@ import { PasteDialog, pasteStateAtom } from '@/components/paste-dialog';
 import { VirtualKeyboard } from '@/components/virtual-keyboard';
 import { renderingModeAtom } from '@/components/menu/settings/crisp-rendering';
 import {
+  hidConnectedAtom,
   resolutionAtom,
   serialStateAtom,
   videoRotationAtom,
@@ -43,10 +44,13 @@ const App = () => {
   const setResolution = useSetAtom(resolutionAtom);
   const [videoRotation, setVideoRotation] = useAtom(videoRotationAtom);
 
+  const [hidConnected, setHidConnected] = useAtom(hidConnectedAtom);
+
   const [isLoading, setIsLoading] = useState(true);
   const [isCameraGranted, setIsCameraGranted] = useState(false);
   const [shouldSwapDimensions, setShouldSwapDimensions] = useState(false);
   const [noSignal, setNoSignal] = useState(false);
+  const [hidAlertDismissed, setHidAlertDismissed] = useState(false);
 
   useVisibilityCapture();
 
@@ -108,6 +112,59 @@ const App = () => {
       }
     };
   }, [videoState]);
+
+  // Poll the CH9329's Target-side USB status (GET_INFO `connected` byte) so a
+  // dead mouse/keyboard shows an on-screen warning instead of failing silently.
+  // Uses getInfoQuiet(): it must never trigger the RESET auto-recover, which
+  // would re-enumerate the HID device on the Target mid-use.
+  useEffect(() => {
+    if (serialState !== 'connected') {
+      setHidConnected(null);
+      return;
+    }
+
+    let cancelled = false;
+    let inFlight = false;
+    let falseStreak = 0;
+
+    const poll = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const info = await device.getInfoQuiet();
+        if (cancelled || !info) return; // no response → keep last known state
+        if (info.IS_CONNECTED) {
+          falseStreak = 0;
+          setHidConnected(true);
+        } else {
+          falseStreak += 1;
+          // Two consecutive readings before warning, so a transient blip
+          // (e.g. Target rebooting) doesn't flash the banner.
+          if (falseStreak >= 2) {
+            setHidConnected(false);
+          }
+        }
+      } catch {
+        // Serial hiccup/disconnect — handled by the serialState machinery
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    poll();
+    const timer = window.setInterval(poll, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [serialState, setHidConnected]);
+
+  // Re-arm the warning once the HID link comes back, so a later drop warns again
+  useEffect(() => {
+    if (hidConnected) {
+      setHidAlertDismissed(false);
+    }
+  }, [hidConnected]);
 
   // Global Ctrl+V handler - intercept paste when serial is connected
   useEffect(() => {
@@ -243,6 +300,19 @@ const App = () => {
 
           {serialState === 'notSupported' && (
             <Alert message={t('serial.notSupported')} type="warning" banner closable />
+          )}
+
+          {serialState === 'connected' && hidConnected === false && !hidAlertDismissed && (
+            <Alert
+              message={t(
+                'serial.hidNotConnected',
+                'The target has not detected the USB keyboard/mouse. Check the USB cable between the NanoKVM and the target, or power-cycle the NanoKVM (unplug both ends).'
+              )}
+              type="warning"
+              banner
+              closable
+              onClose={() => setHidAlertDismissed(true)}
+            />
           )}
 
           {serialState === 'connected' && (

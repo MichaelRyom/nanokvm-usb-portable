@@ -83,6 +83,26 @@ export class Device {
     return new InfoPacket(frame.DATA);
   }
 
+  /**
+   * GET_INFO without the auto-recover fallback — safe for background polling.
+   * getInfo() sends RESET (0x0F) when a response is missing, which would make
+   * the chip re-enumerate on the Target mid-use; a poller must never do that.
+   * Returns null when no valid response arrived.
+   */
+  async getInfoQuiet(): Promise<InfoPacket | null> {
+    this.serialPort.drain();
+    const data = new CmdPacket(this.addr, CmdEvent.GET_INFO).encode();
+    await this.serialPort.write(data);
+    const rsp = await this.serialPort.readFrame();
+    const frame = findResponseFrame(rsp, CmdEvent.GET_INFO | 0x80);
+    if (!frame) return null;
+    try {
+      return new InfoPacket(frame.DATA);
+    } catch {
+      return null;
+    }
+  }
+
   async sendKeyboardData(report: number[]): Promise<void> {
     const cmdData = new CmdPacket(this.addr, CmdEvent.SEND_KB_GENERAL_DATA, report).encode();
     if (this.debug) {

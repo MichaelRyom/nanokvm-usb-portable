@@ -23,6 +23,10 @@ export const videoStateAtom = atom<VideoState>('disconnected');
 
 export const serialStateAtom = atom<SerialState>('disconnected');
 
+// Whether the Target has enumerated the CH9329's USB HID side (GET_INFO
+// `connected` byte). null = unknown (not yet polled / no response).
+export const hidConnectedAtom = atom<boolean | null>(null);
+
 export type { BaudRateSetting };
 export const baudRateAtom = atom<BaudRateSetting>(storage.getBaudRate());
 
