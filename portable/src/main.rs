@@ -1,5 +1,9 @@
 use axum::{
     body::Body,
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        State,
+    },
     http::{header, Request, Response, StatusCode},
     routing::get,
     Router,
@@ -8,6 +12,10 @@ use rust_embed::Embed;
 use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 
 
 #[derive(Embed)]
@@ -278,6 +286,56 @@ fn check_linux_serial_setup() {
     }
 }
 
+/// Tracks GUI liveness. The frontend keeps a websocket open on
+/// /api/lifecycle; when the last one is gone for a grace period, the server
+/// shuts itself (and its browser child) down, so GUI and background process
+/// always follow each other.
+struct Lifecycle {
+    clients: AtomicUsize,
+    ever_connected: AtomicBool,
+}
+
+async fn lifecycle_ws(
+    State(lifecycle): State<Arc<Lifecycle>>,
+    ws: WebSocketUpgrade,
+) -> axum::response::Response {
+    ws.on_upgrade(move |socket| handle_lifecycle_socket(socket, lifecycle))
+}
+
+async fn handle_lifecycle_socket(mut socket: WebSocket, lifecycle: Arc<Lifecycle>) {
+    lifecycle.clients.fetch_add(1, Ordering::SeqCst);
+    lifecycle.ever_connected.store(true, Ordering::SeqCst);
+
+    // Browsers answer websocket pings automatically (even from hidden or
+    // minimized windows, unlike JS timers), so ping every 10 s and treat 30 s
+    // of total silence as a dead peer — e.g. a socket that never came back
+    // after a host suspend and would otherwise be counted as open forever.
+    let mut ping = tokio::time::interval(Duration::from_secs(10));
+    ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut last_seen = Instant::now();
+
+    loop {
+        tokio::select! {
+            _ = ping.tick() => {
+                if last_seen.elapsed() > Duration::from_secs(30) {
+                    break;
+                }
+                if socket.send(Message::Ping(axum::body::Bytes::new())).await.is_err() {
+                    break;
+                }
+            }
+            msg = socket.recv() => {
+                match msg {
+                    None | Some(Err(_)) => break,
+                    Some(Ok(_)) => last_seen = Instant::now(), // pong or any traffic
+                }
+            }
+        }
+    }
+
+    lifecycle.clients.fetch_sub(1, Ordering::SeqCst);
+}
+
 /// Version string, baked in at compile time from Cargo.toml.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -316,9 +374,17 @@ async fn main() {
     #[cfg(target_os = "linux")]
     check_linux_serial_setup();
 
+    let lifecycle = Arc::new(Lifecycle {
+        clients: AtomicUsize::new(0),
+        ever_connected: AtomicBool::new(false),
+    });
+    let gui_gone = Arc::new(Notify::new());
+
     let app = Router::new()
         .route("/api/health", get(|| async { "ok" }))
-        .fallback(get(serve_asset));
+        .route("/api/lifecycle", get(lifecycle_ws))
+        .fallback(get(serve_asset))
+        .with_state(lifecycle.clone());
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8080));
     let url = if debug_mode {
@@ -380,8 +446,42 @@ async fn main() {
         }
     }
 
-    // Run server until Ctrl+C, then kill the browser process to release
-    // the V4L2 device cleanly for the next run.
+    // Auto-exit when the GUI goes away, so the background process never has
+    // to be hunted down manually. Only when we manage a browser ourselves —
+    // with --no-browser the user owns the lifecycle.
+    if !no_browser {
+        let lifecycle = lifecycle.clone();
+        let gui_gone = gui_gone.clone();
+        tokio::spawn(async move {
+            // Grace period so a page reload (or a websocket flapping around a
+            // host suspend/resume) doesn't take the server down.
+            const GRACE: Duration = Duration::from_secs(10);
+            let mut none_since: Option<Instant> = None;
+            let mut tick = tokio::time::interval(Duration::from_secs(1));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tick.tick().await;
+                if !lifecycle.ever_connected.load(Ordering::SeqCst) {
+                    continue;
+                }
+                if lifecycle.clients.load(Ordering::SeqCst) == 0 {
+                    match none_since {
+                        None => none_since = Some(Instant::now()),
+                        Some(since) if since.elapsed() >= GRACE => {
+                            gui_gone.notify_one();
+                            break;
+                        }
+                        Some(_) => {}
+                    }
+                } else {
+                    none_since = None;
+                }
+            }
+        });
+    }
+
+    // Run server until Ctrl+C or the GUI disappears, then kill the browser
+    // process to release the V4L2 device cleanly for the next run.
     let server = axum::serve(listener, app);
     let shutdown = tokio::signal::ctrl_c();
 
@@ -393,6 +493,9 @@ async fn main() {
         }
         _ = shutdown => {
             eprintln!("\nShutting down...");
+        }
+        _ = gui_gone.notified() => {
+            println!("GUI closed — shutting down");
         }
     }
 

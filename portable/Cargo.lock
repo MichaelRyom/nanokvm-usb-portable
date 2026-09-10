@@ -346,7 +346,7 @@ dependencies = [
 
 [[package]]
 name = "nanokvm-usb-portable"
-version = "1.13.2"
+version = "1.14.0"
 dependencies = [
  "axum",
  "libc",

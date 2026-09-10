@@ -181,7 +181,13 @@ export function useVisibilityCapture() {
       if (elapsed > WATCHDOG_TIMEOUT_MS) {
         console.warn('[watchdog] No frames for', elapsed, 'ms. Restarting capture.');
         hasReceivedFrameRef.current = false;
-        camera.open(camera.id, camera.width, camera.height, camera.audioId || undefined).then(() => {
+        // reacquire() survives device-id changes from USB re-enumeration
+        // (host suspend/resume), which a plain re-open by old id does not.
+        camera.reacquire().then((ok) => {
+          if (!ok) {
+            console.error('[watchdog] Capture device not found; will retry.');
+            return;
+          }
           video.srcObject = camera.getStream();
           lastFrameTimeRef.current = Date.now();
         }).catch((err) => {

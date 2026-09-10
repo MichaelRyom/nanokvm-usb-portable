@@ -3,9 +3,12 @@ import { ConfigProvider, theme } from 'antd';
 import { createRoot } from 'react-dom/client';
 
 import App from './App.tsx';
+import { startLifecycleLink } from './libs/lifecycle';
 
 import './i18n';
 import './assets/index.css';
+
+startLifecycleLink();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
