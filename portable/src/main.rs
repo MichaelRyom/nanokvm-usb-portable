@@ -1,3 +1,9 @@
+// On Windows, build as a GUI-subsystem binary so double-clicking the exe does
+// not open a console window — the app window is the whole UI, and the embedded
+// server lives and dies with it (no admin rights or service install involved).
+// attach_parent_console() below restores terminal output when run from one.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use axum::{
     body::Body,
     extract::{
@@ -9,6 +15,7 @@ use axum::{
     Router,
 };
 use rust_embed::Embed;
+#[cfg(target_os = "linux")]
 use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::process::{Child, Command};
@@ -336,6 +343,22 @@ async fn handle_lifecycle_socket(mut socket: WebSocket, lifecycle: Arc<Lifecycle
     lifecycle.clients.fetch_sub(1, Ordering::SeqCst);
 }
 
+/// GUI-subsystem binaries have no console of their own. When the exe is
+/// started from a terminal, attach to that terminal so println!/eprintln!
+/// (--help, --version, server log lines) still show up there. Does nothing
+/// when launched by double-click (no parent console to attach to).
+#[cfg(windows)]
+fn attach_parent_console() {
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX; // (DWORD)-1
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AttachConsole(dw_process_id: u32) -> i32;
+    }
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+}
+
 /// Version string, baked in at compile time from Cargo.toml.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -355,6 +378,10 @@ fn print_help() {
 
 #[tokio::main]
 async fn main() {
+    // Must run before the first print so terminal launches get their output.
+    #[cfg(windows)]
+    attach_parent_console();
+
     let args: Vec<String> = std::env::args().collect();
 
     if args.iter().any(|a| a == "--help" || a == "-h") {
