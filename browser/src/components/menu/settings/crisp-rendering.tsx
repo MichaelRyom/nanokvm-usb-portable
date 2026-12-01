@@ -1,15 +1,11 @@
 import { Select } from 'antd';
 import { useAtom } from 'jotai';
-import { atom } from 'jotai';
 import { MonitorIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { renderingModeAtom } from '@/jotai/video';
 import * as storage from '@/libs/storage';
-
-export type RenderingMode = 'auto' | 'pixelated';
-
-// Atom for video rendering mode
-export const renderingModeAtom = atom(storage.getRenderingMode());
+import type { RenderingMode } from '@/libs/storage';
 
 export const CrispRenderingSetting = () => {
   const { t } = useTranslation();

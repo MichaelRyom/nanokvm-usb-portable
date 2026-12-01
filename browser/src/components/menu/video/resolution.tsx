@@ -39,7 +39,7 @@ export const Resolution = () => {
 
   useEffect(() => {
     setIsKeyboardEnable(!isOpen);
-  }, [isOpen]);
+  }, [isOpen, setIsKeyboardEnable]);
 
   function showModal() {
     setWidth(0);

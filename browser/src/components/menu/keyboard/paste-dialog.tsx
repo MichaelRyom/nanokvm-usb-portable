@@ -2,7 +2,7 @@ import { ClipboardPasteIcon } from 'lucide-react';
 import { useSetAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
-import { pasteStateAtom } from '@/components/paste-dialog';
+import { pasteStateAtom } from '@/libs/paste';
 import { getTargetKeyboardLayout } from '@/libs/storage';
 
 export const PasteWithDialog = () => {

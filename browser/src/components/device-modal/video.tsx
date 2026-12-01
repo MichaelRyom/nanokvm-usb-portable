@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Select } from 'antd';
 import { useAtom, useAtomValue } from 'jotai';
 import { useTranslation } from 'react-i18next';
@@ -21,11 +21,7 @@ export const Video = ({ setErrMsg }: VideoProps) => {
 
   const [devices, setDevices] = useState<MediaDevice[]>([]);
 
-  useEffect(() => {
-    getDevices();
-  }, []);
-
-  async function getDevices() {
+  const getDevices = useCallback(async () => {
     try {
       const allDevices = await navigator.mediaDevices.enumerateDevices();
       const videoDevices = allDevices.filter((device) => device.kind === 'videoinput');
@@ -55,7 +51,11 @@ export const Video = ({ setErrMsg }: VideoProps) => {
       console.error(err);
       setErrMsg(t('camera.failed'));
     }
-  }
+  }, [setErrMsg, t]);
+
+  useEffect(() => {
+    getDevices();
+  }, [getDevices]);
 
   async function selectVideo(videoId: string) {
     if (videoState === 'connecting') return;

@@ -27,7 +27,7 @@ export const Scale = (): ReactElement => {
     if (scale) {
       setVideoScale(scale);
     }
-  }, []);
+  }, [setVideoScale]);
 
   async function updateScale(scale: number): Promise<void> {
     setVideoScale(scale);

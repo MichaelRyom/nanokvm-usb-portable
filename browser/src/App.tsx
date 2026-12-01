@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useMemo, useState } from 'react';
+import { CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Result, Spin } from 'antd';
 import clsx from 'clsx';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
@@ -9,9 +9,10 @@ import { DeviceModal } from '@/components/device-modal';
 import { Keyboard } from '@/components/keyboard';
 import { Menu } from '@/components/menu';
 import { Mouse } from '@/components/mouse';
-import { PasteDialog, pasteStateAtom } from '@/components/paste-dialog';
+import { PasteDialog } from '@/components/paste-dialog';
+import { pasteStateAtom } from '@/libs/paste';
 import { VirtualKeyboard } from '@/components/virtual-keyboard';
-import { renderingModeAtom } from '@/components/menu/settings/crisp-rendering';
+import { renderingModeAtom } from '@/jotai/video';
 import {
   hidConnectedAtom,
   resolutionAtom,
@@ -53,16 +54,6 @@ const App = () => {
   const [hidAlertDismissed, setHidAlertDismissed] = useState(false);
 
   useVisibilityCapture();
-
-  useEffect(() => {
-    initResolution();
-    initRotation();
-
-    return () => {
-      camera.close();
-      device.serialPort.close();
-    };
-  }, []);
 
   useEffect(() => {
     setShouldSwapDimensions(videoRotation === 90 || videoRotation === 270);
@@ -205,7 +196,7 @@ const App = () => {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [serialState, targetLayout]);
+  }, [serialState, targetLayout, setPasteState]);
 
   const videoStyle = useMemo(() => {
     const baseStyle = {
@@ -232,23 +223,7 @@ const App = () => {
     };
   }, [videoScale, videoRotation, shouldSwapDimensions, renderingMode]);
 
-  function initResolution() {
-    const resolution = storage.getVideoResolution();
-    if (resolution) {
-      setResolution(resolution);
-    }
-
-    requestPermission(resolution);
-  }
-
-  function initRotation() {
-    const rotation = storage.getVideoRotation();
-    if (rotation) {
-      setVideoRotation(rotation);
-    }
-  }
-
-  async function requestPermission(resolution?: Resolution) {
+  const requestPermission = useCallback(async (resolution?: Resolution) => {
     try {
       const isGranted = await checkPermission('camera');
       if (isGranted) {
@@ -263,7 +238,33 @@ const App = () => {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [setIsCameraGranted, setIsLoading]);
+
+  const initResolution = useCallback(() => {
+    const resolution = storage.getVideoResolution();
+    if (resolution) {
+      setResolution(resolution);
+    }
+
+    requestPermission(resolution);
+  }, [setResolution, requestPermission]);
+
+  const initRotation = useCallback(() => {
+    const rotation = storage.getVideoRotation();
+    if (rotation) {
+      setVideoRotation(rotation);
+    }
+  }, [setVideoRotation]);
+
+  useEffect(() => {
+    initResolution();
+    initRotation();
+
+    return () => {
+      camera.close();
+      device.serialPort.close();
+    };
+  }, [initResolution, initRotation]);
 
   if (isLoading) {
     return <Spin size="large" spinning={isLoading} tip={t('camera.tip')} fullscreen />;

@@ -151,7 +151,7 @@ async function detectBrowserLayout(): Promise<LayoutMap> {
 
       // Debug only: layout size summary
       if (isDebug()) {
-        // eslint-disable-next-line no-console
+         
         console.debug(`Detected keyboard layout with ${Object.keys(layoutMap).length} mappings`);
       }
     } catch (err) {
@@ -188,7 +188,7 @@ export function learnFromKeyEvent(event: KeyboardEvent): void {
   };
 
   if (isDebug()) {
-    // eslint-disable-next-line no-console
+     
     console.debug(`Learned: '${char}' -> HID ${hidCode.toString(16)} (shift=${shift}, altGr=${altGr})`);
   }
 }

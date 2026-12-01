@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Progress } from 'antd';
 import { useAtom, useAtomValue } from 'jotai';
-import { atom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 
 import { pasteSpeedAtom } from '@/jotai/keyboard';
@@ -9,38 +8,7 @@ import { device } from '@/libs/device';
 import { getLayoutById, LayoutMap } from '@/libs/keyboard/layouts';
 import { isDebug } from '@/libs/debug.ts';
 import { ModifierBits } from '@/libs/keyboard/keymap';
-
-// Paste state atom
-export const pasteStateAtom = atom<{
-  isOpen: boolean;
-  text: string;
-  layoutId: string;
-  isPasting: boolean;
-  progress: number;
-  currentChar: number;
-  totalChars: number;
-}>({
-  isOpen: false,
-  text: '',
-  layoutId: 'auto',
-  isPasting: false,
-  progress: 0,
-  currentChar: 0,
-  totalChars: 0
-});
-
-// Request to show paste dialog
-export function requestPaste(text: string, layoutId: string, setState: (state: any) => void) {
-  setState({
-    isOpen: true,
-    text,
-    layoutId,
-    isPasting: false,
-    progress: 0,
-    currentChar: 0,
-    totalChars: text.length
-  });
-}
+import { pasteStateAtom } from '@/libs/paste';
 
 export const PasteDialog = () => {
   const { t } = useTranslation();
@@ -109,7 +77,7 @@ export const PasteDialog = () => {
         if (mapping.altGr) modifier |= ModifierBits.RightAlt;
 
         if (isDebug()) {
-          // eslint-disable-next-line no-console
+           
           console.debug(`Paste char '${char}' code=0x${mapping.code.toString(16)} mod=0x${modifier.toString(16)} shift=${!!mapping.shift} altGr=${!!mapping.altGr}`);
         }
 

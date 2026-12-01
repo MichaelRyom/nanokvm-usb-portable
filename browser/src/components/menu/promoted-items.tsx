@@ -27,7 +27,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { isKeyboardOpenAtom } from '@/jotai/keyboard';
-import { pasteStateAtom } from '@/components/paste-dialog';
+import { pasteStateAtom } from '@/libs/paste';
 import { getTargetKeyboardLayout } from '@/libs/storage';
 import type { SubMenuItemId } from '@/libs/menu-config';
 import { getSubMenuItemMeta } from '@/libs/menu-config';
@@ -39,7 +39,7 @@ import { Resolution } from './video/resolution';
 import { Rotation } from './video/rotation';
 import { Scale } from './video/scale';
 import { Device } from './video/device';
-import { pasteText } from './keyboard/paste';
+import { pasteText } from '@/libs/keyboard/paste-text.ts';
 import { ShortcutsContent } from './keyboard/shortcuts';
 import { CredentialVault } from './keyboard/credential-vault';
 import { LoginHelper } from './keyboard/login-helper';

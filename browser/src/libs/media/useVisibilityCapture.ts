@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useAtomValue } from 'jotai';
 
 import { captureModeAtom, isRecordingAtom, videoStateAtom } from '@/jotai/device';
@@ -61,14 +61,14 @@ export function useVisibilityCapture() {
   captureModeRef.current = captureMode;
   isRecordingRef.current = isRecording;
 
-  function clearPauseDebounce() {
+  const clearPauseDebounce = useCallback(() => {
     if (pauseDebounceRef.current !== null) {
       window.clearTimeout(pauseDebounceRef.current);
       pauseDebounceRef.current = null;
     }
-  }
+  }, []);
 
-  function stopBackgroundRefresh() {
+  const stopBackgroundRefresh = useCallback(() => {
     if (refreshIntervalRef.current !== null) {
       window.clearInterval(refreshIntervalRef.current);
       refreshIntervalRef.current = null;
@@ -77,9 +77,9 @@ export function useVisibilityCapture() {
       window.clearTimeout(refreshTimeoutRef.current);
       refreshTimeoutRef.current = null;
     }
-  }
+  }, []);
 
-  function startBackgroundRefresh() {
+  const startBackgroundRefresh = useCallback(() => {
     stopBackgroundRefresh();
 
     const intervalMs = modeToIntervalMs(captureModeRef.current);
@@ -95,7 +95,7 @@ export function useVisibilityCapture() {
         }, REFRESH_CAPTURE_DURATION);
       });
     }, intervalMs);
-  }
+  }, [stopBackgroundRefresh]);
 
   // Visibility change handler
   useEffect(() => {
@@ -137,7 +137,7 @@ export function useVisibilityCapture() {
         startCapture();
       }
     };
-  }, [captureMode, videoState]);
+  }, [captureMode, videoState, clearPauseDebounce, stopBackgroundRefresh, startBackgroundRefresh]);
 
   // Session watchdog + frame tracking
   useEffect(() => {

@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 import { Tooltip } from 'antd';
 import { useAtomValue } from 'jotai';
 
-import { showTooltipsAtom } from './settings/tooltips';
+import { showTooltipsAtom } from '@/jotai/ui';
 
 interface MenuTooltipProps {
   title: string;

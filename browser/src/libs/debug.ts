@@ -9,7 +9,7 @@ export function isDebug(): boolean {
 
 export function dlog(...args: any[]): void {
   if (isDebug()) {
-    // eslint-disable-next-line no-console
+     
     console.debug(...args);
   }
 }

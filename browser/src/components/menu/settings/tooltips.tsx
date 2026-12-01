@@ -1,13 +1,10 @@
 import { Checkbox } from 'antd';
 import { useAtom } from 'jotai';
-import { atom } from 'jotai';
 import { MessageSquareIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { showTooltipsAtom } from '@/jotai/ui';
 import * as storage from '@/libs/storage';
-
-// Atom for tooltip visibility
-export const showTooltipsAtom = atom(storage.getShowTooltips());
 
 export const TooltipsSetting = () => {
   const { t } = useTranslation();

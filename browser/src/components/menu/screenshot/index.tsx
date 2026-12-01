@@ -238,7 +238,7 @@ export const Screenshot = () => {
         if (err?.name === 'AbortError') return;
         // Other errors (e.g. lost user gesture) — fall through to link download
         if (isDebug()) {
-          // eslint-disable-next-line no-console
+           
           console.debug('showSaveFilePicker failed, using fallback:', err);
         }
       }

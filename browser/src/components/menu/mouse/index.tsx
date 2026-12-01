@@ -42,8 +42,11 @@ export const Mouse = () => {
 
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
 
+  // Mount-only init: re-running this when mouseStyle/mouseMode change would
+  // re-apply stored values over the user's current selection.
   useEffect(() => {
     initMouse();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function initMouse() {

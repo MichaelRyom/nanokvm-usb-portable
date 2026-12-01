@@ -42,7 +42,7 @@ export class CmdPacket {
     const headerIndex = this.findHead(data);
     if (headerIndex < 0) {
       if (isDebug()) {
-        // eslint-disable-next-line no-console
+         
         console.debug('cannot find HEAD');
       }
       return -1;
@@ -50,7 +50,7 @@ export class CmdPacket {
 
     if (data.length - headerIndex < 6) {
       if (isDebug()) {
-        // eslint-disable-next-line no-console
+         
         console.debug('len error1');
       }
       return -1;
@@ -62,7 +62,7 @@ export class CmdPacket {
 
     if (data.length < headerIndex + 3 + dataLen + 1) {
       if (isDebug()) {
-        // eslint-disable-next-line no-console
+         
         console.debug('len error2');
       }
       return -1;
@@ -73,7 +73,7 @@ export class CmdPacket {
       sum = data[headerIndex + 5 + dataLen];
     } catch {
       if (isDebug()) {
-        // eslint-disable-next-line no-console
+         
         console.debug('len error3');
       }
       return -1;

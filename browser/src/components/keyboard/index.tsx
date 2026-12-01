@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useAtomValue } from 'jotai';
 
-import { pasteStateAtom } from '@/components/paste-dialog';
+import { pasteStateAtom } from '@/libs/paste';
 import { isKeyboardEnableAtom } from '@/jotai/keyboard';
 import { getOperatingSystem } from '@/libs/browser';
 import { device } from '@/libs/device';
@@ -50,7 +50,7 @@ export const Keyboard = () => {
       keyboardRef.current.reset();
       // Debug only: paste dialog close reset
       if (isDebug()) {
-        // eslint-disable-next-line no-console
+         
         console.debug('Keyboard state cleared after paste dialog closed');
       }
     }
@@ -211,7 +211,7 @@ export const Keyboard = () => {
 
       releaseKeys();
     };
-  }, [isKeyboardEnabled, pasteState.isOpen]);
+  }, [isKeyboardEnabled, pasteState.isOpen, os]);
 
   function normalizeKeyCode(event: KeyboardEvent, os?: string): string {
     if (event.code) {
