@@ -487,7 +487,9 @@ def generate_layout(layout_id: str, display_name: str,
             try:
                 name = unicodedata.name(char, "")
                 if name:
-                    char_comment = f"  // {char} {name}"
+                    # Use the escaped form in the comment too: raw non-ASCII
+                    # whitespace (e.g. U+00A0) trips eslint's no-irregular-whitespace.
+                    char_comment = f"  // {escaped} {name}"
             except ValueError:
                 pass
 

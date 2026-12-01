@@ -215,7 +215,7 @@ fn check_linux_serial_setup() {
         && serial_groups.iter().any(|g| {
             etc_group.lines().any(|line| {
                 line.starts_with(&format!("{}:", g))
-                    && line.split(':').nth(3).map_or(false, |members| {
+                    && line.split(':').nth(3).is_some_and(|members| {
                         members.split(',').any(|m| m == username)
                     })
             })
